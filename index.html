@@ -212,7 +212,7 @@
 </div>
 <canvas id="compass" width="300" height="26"></canvas>
 
-<div id="versionBadge" style="position:fixed;right:10px;bottom:8px;z-index:40;font:600 11px ui-monospace,Menlo,monospace;color:#e8e2cc;background:rgba(20,24,18,.55);padding:3px 8px;border-radius:6px;letter-spacing:.08em;pointer-events:none;">v2.0.0</div>
+<div id="versionBadge" style="position:fixed;right:10px;bottom:8px;z-index:40;font:600 11px ui-monospace,Menlo,monospace;color:#e8e2cc;background:rgba(20,24,18,.55);padding:3px 8px;border-radius:6px;letter-spacing:.08em;pointer-events:none;">v2.0.1</div>
 <div id="grade"></div>
 <div id="grain"></div>
 <div id="supplyAlert"><span class="dot"></span>AMMO DROP INBOUND — SHOOT THE CRATE TO COLLECT</div>
@@ -2796,7 +2796,7 @@ function enemyShoot(e) {
   }
 }
 function updateEnemies(dt) {
-  enemies.forEach(function (e) {
+  state.enemies.forEach(function (e) {
     if (e.dead || (e.type !== "tank" && e.type !== "apc" && e.type !== "heli")) return;
     var frac = e.hp / e.maxHp;
     if (frac < 0.5 && Math.random() < dt * 22) {
