@@ -2,7 +2,7 @@
 
 A playable browser bunker-defense game prototype. You are the fixed gunner in a sandbagged bunker, rotating 360° against escalating waves of infantry, APCs, tanks, helicopters, jets and paratroopers.
 
-**Play:** https://codefreaker-dev.github.io/beach-defense/
+**Play:** https://retroaigames.github.io/beach-defense/
 
 ## Controls
 
