@@ -211,6 +211,7 @@
 </div>
 <canvas id="compass" width="300" height="26"></canvas>
 
+<div id="versionBadge" style="position:fixed;right:10px;bottom:8px;z-index:40;font:600 11px ui-monospace,Menlo,monospace;color:#e8e2cc;background:rgba(20,24,18,.55);padding:3px 8px;border-radius:6px;letter-spacing:.08em;pointer-events:none;">v1.7.0</div>
 <div id="grade"></div>
 <div id="grain"></div>
 <div id="supplyAlert"><span class="dot"></span>AMMO DROP INBOUND — SHOOT THE CRATE TO COLLECT</div>
@@ -1240,6 +1241,22 @@ function buildGuns() {
   camera.add(muzzleLight);
 }
 buildGuns();
+/* Real modeled guns (Quaternius Ultimate Guns, CC0 via Poly Pizza) swap in
+   over the procedural viewmodels once loaded. Models run along +X. */
+[["assets/rifle.glb", 0, 0.42], ["assets/grenade-launcher.glb", 1, 1.55],
+ ["assets/rocket-launcher.glb", 3, 1.55]].forEach(function (cfg) {
+  if (!THREE.GLTFLoader) return;
+  new THREE.GLTFLoader().load(cfg[0], function (gltf) {
+    var model = gltf.scene;
+    model.traverse(function (o) { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+    model.scale.setScalar(cfg[2]);
+    model.rotation.y = Math.PI / 2;
+    model.position.set(0, -0.05, -0.35);
+    var variant = gunVariants[cfg[1]];
+    while (variant.children.length) variant.remove(variant.children[0]);
+    variant.add(model);
+  }, undefined, function () { /* keep procedural gun */ });
+});
 function showGun() {
   gunVariants.forEach(function (g, i) { g.visible = i === state.weapon; });
 }
@@ -1420,6 +1437,7 @@ function setSoldierClip(g, name, once) {
   if (!anim || !soldierClips[name] || anim.current === name) return;
   var next = anim.actions[name];
   if (!next) { next = anim.mixer.clipAction(soldierClips[name]); anim.actions[name] = next; }
+  next.timeScale = (name === "Run_Shoot" || name === "Run") ? 0.78 : 1;
   var prev = anim.current ? anim.actions[anim.current] : null;
   next.reset();
   next.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, once ? 1 : Infinity);
@@ -1437,7 +1455,7 @@ function buildGLBSoldier(para) {
   model.scale.setScalar(1.06);
   g.add(model);
   g.userData.anim = { mixer: new THREE.AnimationMixer(model), actions: {}, current: null };
-  setSoldierClip(g, para ? "Idle_Gun" : "Run");
+  setSoldierClip(g, para ? "Idle_Gun" : "Run_Shoot");
   if (para) {
     var chute = new THREE.Group();
     var canopy = new THREE.Mesh(new THREE.SphereGeometry(2.3, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2.4),
@@ -2664,7 +2682,7 @@ function updateEnemies(dt) {
       if (g.userData.anim) {
         g.userData.anim.mixer.update(dt);
         e.animLock = Math.max(0, (e.animLock || 0) - dt);
-        if (e.animLock <= 0) setSoldierClip(g, running ? "Run" : "Idle_Gun_Shoot");
+        if (e.animLock <= 0) setSoldierClip(g, running ? "Run_Shoot" : "Idle_Gun_Shoot");
       }
       if (g.userData.legL) {
         var u = g.userData;
