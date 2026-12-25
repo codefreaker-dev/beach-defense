@@ -39,9 +39,10 @@
     font:700 12px/1 ui-monospace, Menlo, monospace; letter-spacing:.08em;
   }
   .iconBtn:active { background:rgba(255,179,64,.35); }
-  #radarWrap { position:fixed; top:10px; right:10px; z-index:5; padding:8px; text-align:center; pointer-events:none;
+  #radarWrap { position:fixed; top:10px; right:10px; z-index:5; padding:8px; text-align:center; pointer-events:auto; cursor:pointer;
     background:rgba(6,16,12,.88); border:1px solid rgba(126,231,135,.55); box-shadow:0 6px 24px rgba(0,0,0,.55), inset 0 0 18px rgba(40,120,80,.18); }
-  #radar { display:block; width:168px; height:168px; border-radius:50%; }
+  #radar { display:block; width:168px; height:168px; border-radius:50%; transition:width .25s, height .25s; }
+  #radarWrap.big #radar { width:min(52vmin,420px); height:min(52vmin,420px); }
   #radarWrap .label { font-size:9.5px; letter-spacing:.24em; color:#b8f0c8; font-weight:800; margin-top:4px; }
   #radarLegend { display:flex; justify-content:center; gap:7px; margin-top:3px; font:700 8.5px/1 ui-monospace, Menlo, monospace; letter-spacing:.04em; color:#d8dfd2; }
   #radarLegend span { display:inline-flex; align-items:center; gap:3px; }
@@ -201,7 +202,7 @@
 
 <div id="radarWrap" class="plate">
   <canvas id="radar" width="336" height="336"></canvas>
-  <div class="label">RADAR · 135M</div>
+  <div class="label">RADAR · 135M · CLICK/R = BIG</div>
   <div id="radarLegend">
     <span><i class="lg-inf"></i>INF</span>
     <span><i class="lg-arm"></i>ARM</span>
@@ -211,7 +212,7 @@
 </div>
 <canvas id="compass" width="300" height="26"></canvas>
 
-<div id="versionBadge" style="position:fixed;right:10px;bottom:8px;z-index:40;font:600 11px ui-monospace,Menlo,monospace;color:#e8e2cc;background:rgba(20,24,18,.55);padding:3px 8px;border-radius:6px;letter-spacing:.08em;pointer-events:none;">v1.7.0</div>
+<div id="versionBadge" style="position:fixed;right:10px;bottom:8px;z-index:40;font:600 11px ui-monospace,Menlo,monospace;color:#e8e2cc;background:rgba(20,24,18,.55);padding:3px 8px;border-radius:6px;letter-spacing:.08em;pointer-events:none;">v1.7.1</div>
 <div id="grade"></div>
 <div id="grain"></div>
 <div id="supplyAlert"><span class="dot"></span>AMMO DROP INBOUND — SHOOT THE CRATE TO COLLECT</div>
@@ -1241,8 +1242,16 @@ function buildGuns() {
   camera.add(muzzleLight);
 }
 buildGuns();
+document.getElementById("radarWrap").addEventListener("click", function () {
+  this.classList.toggle("big");
+});
+window.addEventListener("keydown", function (ev) {
+  if (ev.code === "KeyR") document.getElementById("radarWrap").classList.toggle("big");
+});
 /* Real modeled guns (Quaternius Ultimate Guns, CC0 via Poly Pizza) swap in
    over the procedural viewmodels once loaded. Models run along +X. */
+var soldierRifle = null;
+if (THREE.GLTFLoader) new THREE.GLTFLoader().load("assets/rifle.glb", function (g) { soldierRifle = g.scene; });
 [["assets/rifle.glb", 0, 0.42], ["assets/grenade-launcher.glb", 1, 1.55],
  ["assets/rocket-launcher.glb", 3, 1.55]].forEach(function (cfg) {
   if (!THREE.GLTFLoader) return;
@@ -1454,6 +1463,18 @@ function buildGLBSoldier(para) {
      the procedural soldier, so lookAt(0, y, 0) faces the bunker */
   model.scale.setScalar(1.06);
   g.add(model);
+  if (soldierRifle) {
+    var wrist = model.getObjectByName("WristR");
+    if (wrist) {
+      var rifle = soldierRifle.clone(true);
+      rifle.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
+      /* bone world scale is 100 (cm rig): 0.0016 local ~= 0.85m rifle */
+      rifle.scale.setScalar(0.0016);
+      rifle.rotation.set(0, -Math.PI / 2, 0);
+      rifle.position.set(0, 0.02, 0.05);
+      wrist.add(rifle);
+    }
+  }
   g.userData.anim = { mixer: new THREE.AnimationMixer(model), actions: {}, current: null };
   setSoldierClip(g, para ? "Idle_Gun" : "Run_Shoot");
   if (para) {
@@ -1677,8 +1698,8 @@ function buildGLBVehicle(key) {
   var model = glbModels[key].clone(true);
   model.scale.setScalar(cfg.scale);
   if (cfg.ground) {
-    var box = new THREE.Box3().setFromObject(model);
-    model.position.y = -box.min.y;
+    var bbox = new THREE.Box3().setFromObject(model);
+    model.position.y = -bbox.min.y;
   }
   g.add(model);
   if (key === "heli") {
