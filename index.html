@@ -1035,7 +1035,16 @@ function buildEnvironment() {
   for (var r = 0; r < 16; r++) {
     var ra = srand() * Math.PI * 2, rr = 46 + srand() * 26;
     var rockR = 0.7 + srand() * 1.6;
-    var rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rockR, 0), rockMat);
+    var rockGeo = new THREE.IcosahedronGeometry(rockR, 2);
+    var rp = rockGeo.attributes.position, rv = new THREE.Vector3();
+    for (var rvi = 0; rvi < rp.count; rvi++) {
+      rv.fromBufferAttribute(rp, rvi);
+      var rn = 1 + (Math.sin(rv.x * 5.1 + r * 7.3) + Math.cos(rv.y * 4.3 + rv.z * 3.7)) * 0.09;
+      rv.multiplyScalar(rn);
+      rp.setXYZ(rvi, rv.x, rv.y, rv.z);
+    }
+    rockGeo.computeVertexNormals();
+    var rock = new THREE.Mesh(rockGeo, rockMat);
     obstacles.push({ x: Math.cos(ra) * rr, z: Math.sin(ra) * rr, r: rockR * 0.92 });
     rock.position.set(Math.cos(ra) * rr, terrainHeight(Math.cos(ra) * rr, Math.sin(ra) * rr) + 0.25, Math.sin(ra) * rr);
     rock.rotation.set(srand() * 3, srand() * 3, srand() * 3);
@@ -1616,7 +1625,62 @@ function buildInfantry(para) {
   }
   return g;
 }
+
+/* ===== GLB vehicles (Mint CC0 library — see README credits) =====
+   Real modeled tank/APC/heli/jet instead of code boxes. Each loads once and
+   is cloned per enemy; procedural builders remain as fallback. Models are
+   ~1.9 units long, centered, facing +Z. */
+var glbModels = {};
+var GLB_VEHICLES = {
+  tank: { url: "assets/tank.glb", scale: 3.6, ground: true,  tint: 0x8a9a72 },
+  apc:  { url: "assets/apc.glb",  scale: 2.9, ground: true,  tint: 0xb9c2a4 },
+  heli: { url: "assets/heli.glb", scale: 3.8, ground: false, tint: 0xaebfa8 },
+  jet:  { url: "assets/jet.glb",  scale: 5.8, ground: false, tint: 0xffffff }
+};
+Object.keys(GLB_VEHICLES).forEach(function (key) {
+  if (!THREE.GLTFLoader) return;
+  new THREE.GLTFLoader().load(GLB_VEHICLES[key].url, function (gltf) {
+    gltf.scene.traverse(function (o) {
+      if (o.isMesh) {
+        o.castShadow = true; o.receiveShadow = true;
+        if (o.material && o.material.color) {
+          o.material = o.material.clone();
+          o.material.color.multiply(new THREE.Color(GLB_VEHICLES[key].tint));
+          o.material.roughness = Math.min(1, (o.material.roughness || 0.8) + 0.08);
+        }
+      }
+    });
+    glbModels[key] = gltf.scene;
+  }, undefined, function () { /* keep procedural fallback */ });
+});
+function buildGLBVehicle(key) {
+  var cfg = GLB_VEHICLES[key];
+  var g = new THREE.Group();
+  var model = glbModels[key].clone(true);
+  model.scale.setScalar(cfg.scale);
+  if (cfg.ground) {
+    var box = new THREE.Box3().setFromObject(model);
+    model.position.y = -box.min.y;
+  }
+  g.add(model);
+  if (key === "heli") {
+    /* spinning blur disc over the static rotor blades */
+    var disc = new THREE.Mesh(new THREE.CircleGeometry(3.55, 36),
+      new THREE.MeshBasicMaterial({ color: 0x1c1c1c, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }));
+    disc.rotation.x = -Math.PI / 2; disc.position.y = 2.02;
+    g.add(disc);
+    var rotor = new THREE.Group(); rotor.position.y = 2.02;
+    var bladeMat = mat(0x2a2f2a, 0.6, 0.3);
+    rotor.add(box(7.1, 0.05, 0.34, bladeMat, 0, 0, 0));
+    rotor.add(box(0.34, 0.05, 7.1, bladeMat, 0, 0.03, 0));
+    g.add(rotor);
+    g.userData.rotor = rotor;
+  }
+  if (key === "tank" || key === "apc") addVehicleMarkings(g, key === "tank" ? 1.58 : 1.28, key === "tank" ? 0.95 : 1.5, -1.4);
+  return g;
+}
 function buildAPC() {
+  if (glbModels.apc) return buildGLBVehicle("apc");
   var g = new THREE.Group();
   var hull = mat(0xffffff, 0.55, 0.38, armorTex), dark = mat(0x39412f, 0.65, 0.35);
   var body = box(2.6, 1.35, 5.6, hull, 0, 1.25, 0); g.add(body);
@@ -1661,6 +1725,7 @@ function addVehicleMarkings(g, sideX, y, z) {
   });
 }
 function buildTank() {
+  if (glbModels.tank) return buildGLBVehicle("tank");
   var g = new THREE.Group();
   var hull = mat(0xf0f2e4, 0.52, 0.42, armorTex), dark = mat(0x333d2b, 0.6, 0.4);
   g.add(box(3.1, 1.05, 6.4, hull, 0, 1.15, 0));
@@ -1699,6 +1764,7 @@ function buildTank() {
   return g;
 }
 function buildHeli() {
+  if (glbModels.heli) return buildGLBVehicle("heli");
   var g = new THREE.Group();
   var body = mat(0xe8ecdc, 0.42, 0.45, armorTex), dark = mat(0x2e362e, 0.5, 0.45);
   var fuselage = sph(1.55, body, 0, 0, 0.4); fuselage.scale.set(0.95, 0.92, 1.7); g.add(fuselage);
@@ -1728,6 +1794,7 @@ function buildHeli() {
   return g;
 }
 function buildJet() {
+  if (glbModels.jet) return buildGLBVehicle("jet");
   var g = new THREE.Group();
   var body = mat(0x7d8894, 0.35, 0.75), dark = mat(0x4c565f, 0.4, 0.7);
   var fuselage = cyl(0.55, 0.95, 8.5, body, 0, 0, 0, 12);
