@@ -56,6 +56,18 @@
     font:800 13px/1.2 ui-monospace, Menlo, monospace; letter-spacing:.1em; color:#fff3d6;
     background:rgba(10,17,14,.78); border:1px solid rgba(255,179,64,.75); box-shadow:0 4px 18px rgba(0,0,0,.45); }
   #aimPrompt b { color:#ffb340; }
+  #supplyAlert { position:fixed; left:50%; top:112px; transform:translateX(-50%); z-index:6;
+    padding:8px 15px; pointer-events:none; display:none; white-space:nowrap;
+    font:800 12.5px/1.2 ui-monospace, Menlo, monospace; letter-spacing:.1em; color:#eaffea;
+    background:rgba(12,38,22,.82); border:1px solid rgba(126,231,135,.8); box-shadow:0 4px 18px rgba(0,0,0,.45); }
+  #supplyAlert .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:#7ee787; margin-right:8px;
+    box-shadow:0 0 10px #7ee787; animation:supplyPulse 1s ease-in-out infinite alternate; }
+  @keyframes supplyPulse { from { opacity:.35; } to { opacity:1; } }
+  #grain { position:fixed; inset:-60px; z-index:2; pointer-events:none; opacity:.055; mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+    animation:grainShift .45s steps(3) infinite; }
+  @keyframes grainShift { 0%{transform:translate(0,0)} 33%{transform:translate(-22px,14px)} 66%{transform:translate(16px,-18px)} 100%{transform:translate(0,0)} }
+  @media (prefers-reduced-motion: reduce) { #grain { animation:none; } #supplyAlert .dot { animation:none; } }
   @media (pointer: coarse) { #aimPrompt { display:none !important; } }
   #hitmarker { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%) rotate(45deg); z-index:4; pointer-events:none;
     font:900 30px/1 sans-serif; color:#fff; text-shadow:0 0 8px #ff5a2a; opacity:0; }
@@ -109,18 +121,28 @@
   .bigBtn { width:100%; min-height:56px; cursor:pointer; border:2px solid #ffd98a; color:#1c1503;
     background:linear-gradient(180deg,#ffc95e,#e89b2e); font:900 18px/1 inherit; letter-spacing:.14em; }
   .bigBtn:active { filter:brightness(1.12); }
+  .modeLabel { font-size:10px; letter-spacing:.24em; color:#c9c2a4; font-weight:800; margin:0 0 7px; }
+  .modeRow { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin:0 0 8px; }
+  .modeBtn { min-height:58px; padding:8px 6px; cursor:pointer; color:#e6dfc6; text-align:center;
+    background:rgba(242,236,217,.07); border:1px solid rgba(242,236,217,.3); font-family:inherit; }
+  .modeBtn .mName { display:block; font-weight:900; font-size:15px; letter-spacing:.1em; }
+  .modeBtn .mSub { display:block; font-size:10.5px; color:#c9c2a4; margin-top:3px; line-height:1.3; }
+  .modeBtn:hover { border-color:rgba(255,217,138,.75); }
+  .modeBtn.selected { border-color:#ffb340; background:rgba(74,56,18,.85); box-shadow:0 0 0 1px #ffb340 inset; color:#fff3d6; }
+  .modeBtn.selected .mSub { color:#ffd98a; }
+  .modeDesc { font-size:12.5px; color:#d8d0b2; margin:0 0 14px; min-height:17px; }
   #finalStats { display:flex; gap:26px; margin:6px 0 18px; }
   #finalStats .value { font-size:30px; }
   #errBox { position:fixed; left:10px; bottom:110px; z-index:20; max-width:90vw; padding:10px 12px; display:none;
     background:rgba(120,20,10,.92); color:#fff; font:12px/1.4 ui-monospace,Menlo,monospace; white-space:pre-wrap; }
   @media (max-width: 760px) {
-    #topbar { max-width:calc(100vw - 112px); gap:9px; padding:7px 9px; min-height:48px; }
-    #healthWrap { flex:1 1 74px; min-width:64px; }
+    #topbar { max-width:calc(100vw - 104px); gap:7px; padding:7px 8px; min-height:48px; }
+    #healthWrap { flex:1 1 52px; min-width:44px; }
     .stat .value { font-size:16px; }
     .stat .label { font-size:8.5px; }
     #hostilesStat { display:none; }
-    #topBtns { gap:5px; }
-    .iconBtn { min-width:40px; min-height:42px; padding:5px 6px; font-size:10px; }
+    #topBtns { gap:4px; }
+    .iconBtn { min-width:36px; min-height:42px; padding:5px 4px; font-size:9.5px; }
     #radar { width:78px; height:78px; }
     #compass { display:none; }
     #hint { display:none; }
@@ -141,6 +163,11 @@
     .panel p { font-size:13.5px; margin:6px 0 10px; }
     .controls { font-size:11.5px; gap:5px 12px; margin-bottom:13px; }
     .bigBtn { min-height:50px; font-size:16px; }
+    .modeBtn { min-height:50px; padding:6px 3px; }
+    .modeBtn .mName { font-size:12.5px; }
+    .modeBtn .mSub { font-size:9.5px; }
+    .modeDesc { font-size:11.5px; margin-bottom:10px; }
+    #supplyAlert { top:104px; font-size:10.5px; padding:7px 10px; max-width:94vw; white-space:normal; text-align:center; }
   }
 </style>
 </head>
@@ -156,6 +183,7 @@
   <div class="stat"><div class="label">SCORE</div><div class="value" id="scoreVal">0</div></div>
   <div class="stat" id="hostilesStat"><div class="label">HOSTILES</div><div class="value" id="hostilesVal">0</div></div>
   <div id="topBtns">
+    <button class="iconBtn" id="modeBtn" aria-label="Change difficulty mode">MOD</button>
     <button class="iconBtn" id="pauseBtn" aria-label="Pause game">❚❚</button>
     <button class="iconBtn" id="muteBtn" aria-label="Toggle sound">SOUND</button>
   </div>
@@ -168,6 +196,8 @@
 <canvas id="compass" width="300" height="26"></canvas>
 
 <div id="grade"></div>
+<div id="grain"></div>
+<div id="supplyAlert"><span class="dot"></span>AMMO DROP INBOUND — SHOOT THE CRATE TO COLLECT</div>
 <div id="vignette"></div>
 <div id="lowHealth"></div>
 <div id="crosshair">
@@ -183,7 +213,7 @@
 <div id="banner"><div class="big" id="bannerBig"></div><div class="sub" id="bannerSub"></div></div>
 
 <div id="weapons"></div>
-<div id="hint">Click scene once to capture mouse (no shot fired) · then hold click to fire · Esc releases mouse · 1–4 weapons · R reload</div>
+<div id="hint">Click scene once to capture mouse (no shot fired) · hold click to fire · shoot parachute crates for ammo · 1–4 weapons · R reload · M mode</div>
 <div id="rightControls">
   <button class="turnBtn" id="turnLeft" aria-label="Turn left">◀</button>
   <button class="turnBtn" id="turnRight" aria-label="Turn right">▶</button>
@@ -194,14 +224,21 @@
   <div class="panel plate">
     <div class="kicker">FIXED BUNKER · 360° DEFENSE · PROTOTYPE</div>
     <h1>BEACH<br>DEFENSE</h1>
-    <p>You are the gunner. Infantry, armor and aircraft are closing in from every direction — hold the bunker through as many waves as you can. Match the weapon to the target: cannon and missiles crack armor, the Vulcan shreds aircraft.</p>
+    <p>You are the gunner. Infantry, armor and aircraft are closing in from every direction — hold the bunker through as many waves as you can. Match the weapon to the target: cannon and missiles crack armor, the Vulcan shreds aircraft. Ammo arrives by parachute: shoot the falling crate to collect it fast, or let it land and your crew will haul it in.</p>
+    <div class="modeLabel">GAME MODE</div>
+    <div class="modeRow" role="group" aria-label="Difficulty">
+      <button class="modeBtn" data-mode="easy" aria-pressed="false"><span class="mName">EASY</span><span class="mSub">Slower, weaker enemies · frequent ammo drops</span></button>
+      <button class="modeBtn selected" data-mode="moderate" aria-pressed="true"><span class="mName">MODERATE</span><span class="mSub">The intended fight · regular ammo drops</span></button>
+      <button class="modeBtn" data-mode="hard" aria-pressed="false"><span class="mName">HARD</span><span class="mSub">Faster, tougher, more of them · 2× score</span></button>
+    </div>
+    <p class="modeDesc" id="modeDesc"></p>
     <div class="controls">
       <span><b>CLICK</b> capture mouse · aim (won't fire)</span>
       <span><b>HOLD CLICK</b> shoot once captured</span>
       <span><b>1 2 3 4</b> switch weapon</span>
       <span><b>A D / ← →</b> rotate</span>
       <span><b>W S / ↑ ↓</b> raise · lower</span>
-      <span><b>R</b> reload · <b>SPACE</b> fire</span>
+      <span><b>R</b> reload · <b>SPACE</b> fire · <b>M</b> mode</span>
     </div>
     <button class="bigBtn" id="startBtn">▶&nbsp; START DEFENSE</button>
   </div>
@@ -217,6 +254,13 @@
       <div class="stat"><div class="label">WAVE</div><div class="value" id="finalWave">1</div></div>
       <div class="stat"><div class="label">KILLS</div><div class="value" id="finalKills">0</div></div>
       <div class="stat"><div class="label">ACCURACY</div><div class="value" id="finalAcc">–</div></div>
+      <div class="stat"><div class="label">MODE</div><div class="value" id="finalMode">MOD</div></div>
+    </div>
+    <div class="modeLabel">GAME MODE</div>
+    <div class="modeRow" role="group" aria-label="Difficulty">
+      <button class="modeBtn" data-mode="easy" aria-pressed="false"><span class="mName">EASY</span><span class="mSub">Slower, weaker enemies</span></button>
+      <button class="modeBtn selected" data-mode="moderate" aria-pressed="true"><span class="mName">MODERATE</span><span class="mSub">The intended fight</span></button>
+      <button class="modeBtn" data-mode="hard" aria-pressed="false"><span class="mName">HARD</span><span class="mSub">Tougher · 2× score</span></button>
     </div>
     <button class="bigBtn" id="againBtn">↻&nbsp; DEFEND AGAIN</button>
   </div>
@@ -257,17 +301,38 @@ var ENEMY_TYPES = {
   jet:      { hp:170, speed:21,  score:750, radius:3.6,  centerY:0,    stop:0,  dmg:11, shotEvery:999, armor:false, air:true,  label:"Jet" }
 };
 
+/* ============================ DIFFICULTY ============================ */
+var DIFFICULTIES = {
+  easy:     { label:"EASY",     short:"EASY", maxHealth:130, enemyHp:0.72, enemySpeed:0.82, enemyDmg:0.55,
+              hitChance:-0.16, countMul:0.72, spawnMul:1.35, capBonus:-2, scoreMul:1,   repair:22,
+              reserveMul:1.35, dropEvery:24, dropFall:2.1, dropAmmo:[300, 14, 550, 9],
+              desc:"Easy — a stronger bunker, slower and weaker attackers, and generous parachute ammo drops every ~24s." },
+  moderate: { label:"MODERATE", short:"MOD",  maxHealth:100, enemyHp:1,    enemySpeed:1,    enemyDmg:1,
+              hitChance:0,     countMul:1,    spawnMul:1,    capBonus:0,  scoreMul:1.5, repair:14,
+              reserveMul:1,    dropEvery:32, dropFall:2.6, dropAmmo:[220, 10, 420, 7],
+              desc:"Moderate — the intended fight. Parachute ammo drops every ~32s; shoot the crate for a +150 bonus." },
+  hard:     { label:"HARD",     short:"HARD", maxHealth:100, enemyHp:1.38, enemySpeed:1.18, enemyDmg:1.5,
+              hitChance:0.1,   countMul:1.3,  spawnMul:0.72, capBonus:2,  scoreMul:2,   repair:9,
+              reserveMul:0.8,  dropEvery:40, dropFall:3.1, dropAmmo:[170, 8, 330, 5],
+              desc:"Hard — more attackers, faster and tougher, heavier fire, scarcer ammo. Double score for holding out." }
+};
+var MODE_ORDER = ["easy", "moderate", "hard"];
+function diff() { return DIFFICULTIES[state.difficulty]; }
+
 /* ============================ STATE ============================ */
 var state = {
-  mode: "menu", yaw: 0.35, pitch: 0.02, targetYaw: 0.35, targetPitch: 0.02,
+  mode: "menu", difficulty: "moderate",
+  yaw: 0.35, pitch: 0.02, targetYaw: 0.35, targetPitch: 0.02,
   mouseLocked: false, mouseArmed: false, health: 100, score: 0, wave: 0, kills: 0,
   shots: 0, hits: 0, weapon: 0, cooldown: 0, reloading: 0, trigger: false,
-  enemies: [], projectiles: [], spawnQueue: [], spawnTimer: 0, intermission: 0,
+  enemies: [], projectiles: [], drops: [], dropTimer: 20, spawnQueue: [], spawnTimer: 0, intermission: 0,
   shake: 0, recoil: 0, time: 0, muted: false, bannerTimer: 0, hitmarkTimer: 0, popTimer: 0,
   ammo: [], keys: {}, turnDir: 0, pitchDir: 0
 };
 function resetAmmo() {
-  state.ammo = WEAPONS.map(function (w) { return { mag: w.mag, reserve: w.reserve }; });
+  state.ammo = WEAPONS.map(function (w) {
+    return { mag: w.mag, reserve: Math.round(w.reserve * diff().reserveMul) };
+  });
 }
 resetAmmo();
 
@@ -332,7 +397,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.18;
 container.appendChild(renderer.domElement);
 
 var scene = new THREE.Scene();
@@ -349,10 +414,11 @@ sun.position.set(70, 95, 35);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.radius = 4;
-sun.shadow.camera.left = -85; sun.shadow.camera.right = 85;
-sun.shadow.camera.top = 85; sun.shadow.camera.bottom = -85;
-sun.shadow.camera.far = 280;
-sun.shadow.bias = -0.0006;
+sun.shadow.camera.left = -92; sun.shadow.camera.right = 92;
+sun.shadow.camera.top = 92; sun.shadow.camera.bottom = -92;
+sun.shadow.camera.far = 300;
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.025;
 scene.add(sun);
 scene.add(new THREE.AmbientLight(0xffffff, 0.12));
 
@@ -369,9 +435,12 @@ var sky = new THREE.Mesh(
     vertexShader: "varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
     fragmentShader: "uniform vec3 topColor; uniform vec3 horizonColor; uniform vec3 sunDir; varying vec3 vP;" +
       "void main(){ vec3 d = normalize(vP); float h = clamp(d.y * 1.6 + 0.12, 0.0, 1.0);" +
-      " vec3 col = mix(horizonColor, topColor, pow(h, 0.75));" +
+      " vec3 col = mix(horizonColor, topColor, pow(h, 0.72));" +
+      " col = mix(col, horizonColor * 1.06, smoothstep(0.16, 0.0, abs(d.y - 0.015)) * 0.55);" + /* sea haze band */
+      " float streak = sin(d.x * 22.0 + d.y * 46.0) * sin(d.z * 17.0 - d.y * 30.0);" +
+      " col += vec3(0.022) * smoothstep(0.55, 1.0, streak) * smoothstep(0.06, 0.34, d.y) * smoothstep(0.85, 0.4, d.y);" + /* high cirrus */
       " float s = max(dot(d, sunDir), 0.0);" +
-      " col += vec3(1.0, 0.82, 0.55) * (pow(s, 350.0) * 1.4 + pow(s, 24.0) * 0.28 + pow(s, 4.0) * 0.10);" +
+      " col += vec3(1.0, 0.82, 0.55) * (pow(s, 650.0) * 2.2 + pow(s, 90.0) * 0.5 + pow(s, 18.0) * 0.24 + pow(s, 4.0) * 0.10);" +
       " gl_FragColor = vec4(col, 1.0); }"
   })
 );
@@ -401,7 +470,9 @@ function applyPaletteLerp(dt) {
 
 /* ============================ MATERIALS / HELPERS ============================ */
 function mat(color, rough, metal, map) {
-  return new THREE.MeshStandardMaterial({ color: color, roughness: rough == null ? 0.85 : rough, metalness: metal || 0, map: map || null });
+  var m = new THREE.MeshStandardMaterial({ color: color, roughness: rough == null ? 0.85 : rough, metalness: metal || 0, map: map || null });
+  if (map) { m.bumpMap = map; m.bumpScale = (metal || 0) > 0.4 ? 0.012 : 0.045; }
+  return m;
 }
 function box(w, h, d, material, x, y, z) {
   var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
@@ -448,7 +519,7 @@ function makeTexture(size, painter, rx, ry) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(rx || 1, ry || 1);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  t.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
   return t;
 }
 function speckle(g, size, colors, n, rMin, rMax) {
@@ -460,13 +531,13 @@ function speckle(g, size, colors, n, rMin, rMax) {
   }
   g.globalAlpha = 1;
 }
-var sandTex = makeTexture(256, function (g, s) {
+var sandTex = makeTexture(512, function (g, s) {
   g.fillStyle = "#dcc08a"; g.fillRect(0, 0, s, s);
   speckle(g, s, ["#c9a96e", "#eed9a8", "#b8945e", "#f4e6bc"], 2600, 0.6, 2.4);
   g.strokeStyle = "rgba(170,138,88,0.35)"; g.lineWidth = 2;
   for (var y = 8; y < s; y += 22) { g.beginPath(); for (var x = 0; x <= s; x += 16) g.lineTo(x, y + Math.sin(x * 0.09 + y) * 3); g.stroke(); }
 }, 20, 20);
-var grassTex = makeTexture(256, function (g, s) {
+var grassTex = makeTexture(512, function (g, s) {
   g.fillStyle = "#57743a"; g.fillRect(0, 0, s, s);
   speckle(g, s, ["#48652f", "#6d9046", "#7fa653", "#3f5c2a"], 900, 4, 15);
   for (var i = 0; i < 5200; i++) {
@@ -477,22 +548,22 @@ var grassTex = makeTexture(256, function (g, s) {
   }
   g.globalAlpha = 1;
 }, 16, 16);
-var dirtTex = makeTexture(256, function (g, s) {
+var dirtTex = makeTexture(512, function (g, s) {
   g.fillStyle = "#8a7355"; g.fillRect(0, 0, s, s);
   speckle(g, s, ["#75603f", "#9d8663", "#66522f", "#b09a72"], 2200, 1, 5);
 }, 7, 7);
-var concreteTex = makeTexture(256, function (g, s) {
+var concreteTex = makeTexture(512, function (g, s) {
   g.fillStyle = "#93938a"; g.fillRect(0, 0, s, s);
   speckle(g, s, ["#82827a", "#a5a59b", "#74746c"], 1800, 0.8, 3.5);
   g.strokeStyle = "rgba(70,70,64,0.55)"; g.lineWidth = 2;
   g.strokeRect(2, 2, s - 4, s - 4);
   g.beginPath(); g.moveTo(30, 0); g.lineTo(70, 90); g.lineTo(55, 170); g.stroke();
 }, 5, 2);
-var camoTex = makeTexture(256, function (g, s) {
+var camoTex = makeTexture(512, function (g, s) {
   g.fillStyle = "#5d6a4c"; g.fillRect(0, 0, s, s);
   speckle(g, s, ["#46523a", "#6d7a58", "#39412f", "#7d8464", "#55604e"], 130, 12, 42);
 }, 2, 2);
-var woodTex = makeTexture(256, function (g, s) {
+var woodTex = makeTexture(512, function (g, s) {
   g.fillStyle = "#7d6238"; g.fillRect(0, 0, s, s);
   for (var y = 0; y < s; y += 52) {
     g.fillStyle = ["#866a3e", "#755a32", "#8f7244"][Math.floor(y / 52) % 3]; g.fillRect(0, y, s, 50);
@@ -513,9 +584,79 @@ var trackTex = makeTexture(128, function (g, s) {
   for (var y = 0; y < s; y += 16) g.fillRect(4, y + 3, s - 8, 9);
   speckle(g, s, ["#55504a", "#1c1c1c"], 350, 0.7, 2.5);
 }, 1, 7);
+/* weathered armor plate: camo + panel seams, rivets, rust streaks, scratches */
+var armorTex = makeTexture(512, function (g, s) {
+  g.fillStyle = "#5d6a4c"; g.fillRect(0, 0, s, s);
+  speckle(g, s, ["#46523a", "#6d7a58", "#39412f", "#7d8464", "#55604e"], 260, 22, 84);
+  speckle(g, s, ["#4c4436", "#6b5a40"], 240, 1, 5);
+  g.strokeStyle = "rgba(24,28,20,0.65)"; g.lineWidth = 3;
+  [0.02, 0.36, 0.68, 0.98].forEach(function (f) {
+    g.beginPath(); g.moveTo(0, s * f); g.lineTo(s, s * f); g.stroke();
+    g.beginPath(); g.moveTo(s * f, 0); g.lineTo(s * f, s); g.stroke();
+  });
+  g.fillStyle = "rgba(20,22,18,0.8)";
+  for (var x = 14; x < s; x += 42) for (var y = 14; y < s; y += 128) {
+    g.beginPath(); g.arc(x, y, 3.2, 0, 6.29); g.fill();
+    g.beginPath(); g.arc(y, x, 3.2, 0, 6.29); g.fill();
+  }
+  for (var i = 0; i < 46; i++) { /* rust weep streaks */
+    var rx = Math.random() * s, ry = Math.random() * s * 0.7;
+    var grad = g.createLinearGradient(0, ry, 0, ry + 60 + Math.random() * 90);
+    grad.addColorStop(0, "rgba(122,74,40,0.5)"); grad.addColorStop(1, "rgba(122,74,40,0)");
+    g.fillStyle = grad; g.fillRect(rx, ry, 3 + Math.random() * 6, 60 + Math.random() * 90);
+  }
+  g.strokeStyle = "rgba(210,214,196,0.35)"; g.lineWidth = 1.4;
+  for (i = 0; i < 60; i++) {
+    var sx = Math.random() * s, sy = Math.random() * s;
+    g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + (Math.random() - 0.5) * 70, sy + (Math.random() - 0.5) * 22); g.stroke();
+  }
+}, 2, 2);
+var trunkTex = makeTexture(256, function (g, s) {
+  g.fillStyle = "#7a5c3d"; g.fillRect(0, 0, s, s);
+  for (var y = 0; y < s; y += 18) {
+    g.fillStyle = y % 36 ? "#6b4e30" : "#8a6a46"; g.fillRect(0, y, s, 9);
+    g.fillStyle = "rgba(46,32,18,0.75)"; g.fillRect(0, y + 15, s, 3);
+  }
+  speckle(g, s, ["#5d4226", "#96754e"], 900, 1, 4);
+}, 2, 3);
+/* striped rescue-orange parachute canopy */
+var chuteTex = makeTexture(256, function (g, s) {
+  for (var i = 0; i < 12; i++) {
+    g.fillStyle = i % 2 ? "#e8e2d2" : "#d96b2a";
+    g.fillRect(i * s / 12, 0, s / 12 + 1, s);
+  }
+  speckle(g, s, ["#c9c2ae", "#b85a22"], 500, 1, 4);
+  g.strokeStyle = "rgba(90,60,30,0.5)"; g.lineWidth = 2;
+  for (i = 0; i <= 12; i++) { g.beginPath(); g.moveTo(i * s / 12, 0); g.lineTo(i * s / 12, s); g.stroke(); }
+}, 3, 1);
+/* stencilled ammo crate face */
+var ammoTex = makeTexture(256, function (g, s) {
+  g.fillStyle = "#55603f"; g.fillRect(0, 0, s, s);
+  speckle(g, s, ["#48543a", "#626e4a", "#3e4a32"], 1100, 1, 5);
+  g.strokeStyle = "rgba(28,34,22,0.8)"; g.lineWidth = 10; g.strokeRect(8, 8, s - 16, s - 16);
+  g.fillStyle = "#e8e2c8"; g.textAlign = "center";
+  g.font = "900 58px Arial, sans-serif"; g.fillText("AMMO", s / 2, s * 0.44);
+  g.font = "700 27px Arial, sans-serif"; g.fillText("7.62 · 75MM · SAM", s / 2, s * 0.60);
+  g.fillStyle = "#ffb340"; g.fillRect(28, s * 0.70, s - 56, 16);
+  g.fillStyle = "#e8e2c8"; g.font = "900 44px Arial, sans-serif";
+  g.fillText("★", s / 2, s * 0.30);
+}, 1, 1);
 
 /* ============================ ENVIRONMENT ============================ */
 var palms = [], clouds = [], foamRings = [], birds = [], ambientHeli = null, landingCraft = null, waterUniforms = null;
+/* sculpted island height: flat parade ground at the bunker, gentle
+   undulation through the grass, dunes toward the shoreline */
+function terrainHeight(x, z) {
+  var r = Math.hypot(x, z);
+  if (r < 13) return 0.1;
+  var a = Math.atan2(z, x);
+  var rolling = Math.sin(a * 3 + r * 0.11) * 0.5 + Math.sin(a * 7 - r * 0.07) * 0.3 + Math.cos(a * 5 + 1.7) * 0.35;
+  var lift = clamp((r - 13) / 34, 0, 1);
+  var h = 0.1 + rolling * 0.42 * lift;
+  if (r > 46) h += clamp((r - 46) / 22, 0, 1) * (0.55 + Math.sin(a * 9 + 0.6) * 0.4); /* dune ridge */
+  if (r > 70) h -= (r - 70) * 0.16; /* fall away under the surf */
+  return h;
+}
 function buildEnvironment() {
   waterUniforms = {
     time: { value: 0 },
@@ -537,38 +678,110 @@ function buildEnvironment() {
       fragmentShader:
         "uniform float time; uniform vec3 horizonColor; uniform vec3 sunDir; varying vec2 vP; varying float vW;" +
         "void main(){ float d = length(vP);" +
-        " vec3 deep = vec3(0.035, 0.30, 0.38); vec3 shallow = vec3(0.16, 0.58, 0.60);" +
-        " vec3 col = mix(shallow, deep, smoothstep(72.0, 230.0, d));" +
-        " float sparkle = sin(vP.x * 0.85 + time * 1.6) * sin(vP.y * 0.75 - time * 1.3);" +
-        " col += vec3(0.045, 0.06, 0.055) * smoothstep(0.55, 1.0, sparkle);" +
-        " col += vec3(1.0, 0.85, 0.6) * pow(max(sparkle, 0.0), 6.0) * 0.16 * max(sunDir.y, 0.0);" +
-        " col += vW * 0.045;" +
-        " float foamBand = smoothstep(86.0, 76.0, d) * smoothstep(70.0, 74.5, d);" +
-        " float foam = foamBand * (0.45 + 0.55 * sin(d * 1.15 - time * 1.7 + sin(atan(vP.y, vP.x) * 9.0) * 1.4));" +
-        " col = mix(col, vec3(0.96, 0.98, 0.96), clamp(foam, 0.0, 0.85));" +
-        " col = mix(col, horizonColor, smoothstep(200.0, 470.0, d) * 0.85);" +
+        " vec3 deep = vec3(0.02, 0.24, 0.34); vec3 shallow = vec3(0.13, 0.55, 0.57);" +
+        " vec3 col = mix(shallow, deep, smoothstep(72.0, 240.0, d));" +
+        /* procedural wave normal from layered moving ripples */
+        " vec2 p = vP * 0.55;" +
+        " float e = 0.6;" +
+        " float h0 = sin(p.x * 1.7 + time * 1.5) * 0.5 + sin(p.y * 2.3 - time * 1.2) * 0.4 + sin((p.x + p.y) * 3.1 + time * 2.1) * 0.28 + sin(length(p) * 1.3 - time * 1.1) * 0.35;" +
+        " float hx = sin((p.x + e) * 1.7 + time * 1.5) * 0.5 + sin(p.y * 2.3 - time * 1.2) * 0.4 + sin((p.x + e + p.y) * 3.1 + time * 2.1) * 0.28;" +
+        " float hy = sin(p.x * 1.7 + time * 1.5) * 0.5 + sin((p.y + e) * 2.3 - time * 1.2) * 0.4 + sin((p.x + p.y + e) * 3.1 + time * 2.1) * 0.28;" +
+        " vec3 n = normalize(vec3((h0 - hx) * 0.55, 1.0, (h0 - hy) * 0.55));" +
+        " vec3 viewDir = normalize(cameraPosition - vec3(vP.x, 0.0, -vP.y));" +
+        " float fres = pow(1.0 - max(dot(viewDir, n), 0.0), 3.0);" +
+        " col = mix(col, horizonColor, fres * 0.55);" +
+        " vec3 refl = reflect(-normalize(sunDir), n);" +
+        " float spec = pow(max(dot(refl, viewDir), 0.0), 180.0);" +
+        " col += vec3(1.0, 0.85, 0.58) * spec * 1.5 * max(sunDir.y, 0.05);" + /* sun glitter path */
+        " col += vec3(0.05, 0.07, 0.06) * smoothstep(0.6, 1.15, h0);" +
+        " col += vW * 0.04;" +
+        " float foamBand = smoothstep(88.0, 76.0, d) * smoothstep(69.0, 74.5, d);" +
+        " float lace = sin(d * 2.6 - time * 2.0 + sin(atan(vP.y, vP.x) * 14.0) * 2.2) * sin(vP.x * 0.9 + vP.y * 0.7 + time);" +
+        " float foam = foamBand * (0.4 + 0.6 * smoothstep(-0.2, 0.9, lace));" +
+        " col = mix(col, vec3(0.97, 0.99, 0.97), clamp(foam, 0.0, 0.9));" +
+        " col = mix(col, horizonColor, smoothstep(210.0, 470.0, d) * 0.88);" +
         " gl_FragColor = vec4(col, 1.0); }"
     })
   );
   ocean.rotation.x = -Math.PI / 2; ocean.position.y = -0.45;
   scene.add(ocean);
 
-  var sand = new THREE.Mesh(new THREE.CircleGeometry(74, 64), mat(0xffffff, 0.96, 0, sandTex));
-  sand.rotation.x = -Math.PI / 2; sand.position.y = 0; sand.receiveShadow = true;
-  scene.add(sand);
+  /* one sculpted island: displaced grid, vertex-colour blend of
+     dirt (bunker apron) -> grass -> dry sand -> wet shoreline sand,
+     with the sand grain texture and bump over everything */
+  var islandGeo = new THREE.PlaneGeometry(168, 168, 96, 96);
+  islandGeo.rotateX(-Math.PI / 2);
+  var posAttr = islandGeo.attributes.position;
+  var colors = new Float32Array(posAttr.count * 3);
+  var cDirt = new THREE.Color(0x9a7f5c), cGrass = new THREE.Color(0x5d7f3e),
+      cGrassDry = new THREE.Color(0x8a9a52), cSand = new THREE.Color(0xe6cd96),
+      cWet = new THREE.Color(0xb08d5e), cTmp = new THREE.Color();
+  for (var vi = 0; vi < posAttr.count; vi++) {
+    var vx = posAttr.getX(vi), vz = posAttr.getZ(vi);
+    var vr = Math.hypot(vx, vz);
+    posAttr.setY(vi, terrainHeight(vx, vz));
+    var patch = 0.5 + 0.5 * Math.sin(Math.atan2(vz, vx) * 6 + vr * 0.35) * Math.sin(vr * 0.22 - 1.2);
+    if (vr < 15) cTmp.copy(cDirt).lerp(cGrass, clamp((vr - 11) / 6, 0, 1) * 0.55);
+    else if (vr < 45) cTmp.copy(cGrass).lerp(cGrassDry, patch * 0.65).lerp(cSand, clamp((vr - 38) / 10, 0, 1));
+    else cTmp.copy(cSand).lerp(cWet, clamp((vr - 62) / 11, 0, 1));
+    var shade = 0.92 + patch * 0.14;
+    colors[vi * 3] = cTmp.r * shade; colors[vi * 3 + 1] = cTmp.g * shade; colors[vi * 3 + 2] = cTmp.b * shade;
+  }
+  islandGeo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  islandGeo.computeVertexNormals();
+  var islandTex = sandTex.clone();
+  islandTex.needsUpdate = true;
+  islandTex.repeat.set(30, 30);
+  var islandMat = new THREE.MeshStandardMaterial({
+    map: islandTex, bumpMap: islandTex, bumpScale: 0.05,
+    vertexColors: true, roughness: 0.97, metalness: 0
+  });
+  var island = new THREE.Mesh(islandGeo, islandMat);
+  island.receiveShadow = true;
+  scene.add(island);
 
-  var grass = new THREE.Mesh(new THREE.CircleGeometry(44, 56), mat(0xdde3cc, 0.97, 0, grassTex));
-  grass.rotation.x = -Math.PI / 2; grass.position.y = 0.07; grass.receiveShadow = true;
-  scene.add(grass);
-
-  var dirt = new THREE.Mesh(new THREE.CircleGeometry(15, 40), mat(0xffffff, 0.98, 0, dirtTex));
-  dirt.rotation.x = -Math.PI / 2; dirt.position.y = 0.13; dirt.receiveShadow = true;
-  scene.add(dirt);
-
-  var wetSand = new THREE.Mesh(new THREE.RingGeometry(63, 74.2, 72),
-    new THREE.MeshStandardMaterial({ color: 0xb99a68, roughness: 0.45, transparent: true, opacity: 0.5 }));
-  wetSand.rotation.x = -Math.PI / 2; wetSand.position.y = 0.025; wetSand.receiveShadow = true;
-  scene.add(wetSand);
+  /* instanced grass blades + beach grass + pebbles/shells for ground detail */
+  var bladeGeo = new THREE.ConeGeometry(0.045, 0.62, 4);
+  bladeGeo.translate(0, 0.29, 0);
+  var bladeMat = new THREE.MeshStandardMaterial({ roughness: 0.95 });
+  var blades = new THREE.InstancedMesh(bladeGeo, bladeMat, 2400);
+  var dummy = new THREE.Object3D(), bladeColor = new THREE.Color();
+  var bSeed = 12345;
+  function brand() { bSeed = (bSeed * 16807) % 2147483647; return bSeed / 2147483647; }
+  for (var bi = 0; bi < 2400; bi++) {
+    var beach = bi >= 1800;
+    var ba2 = brand() * Math.PI * 2;
+    var br2 = beach ? 44 + brand() * 20 : 13.5 + Math.pow(brand(), 0.7) * 31;
+    var bx2 = Math.cos(ba2) * br2, bz2 = Math.sin(ba2) * br2;
+    dummy.position.set(bx2, terrainHeight(bx2, bz2) - 0.04, bz2);
+    dummy.rotation.set((brand() - 0.5) * 0.8, brand() * 6.28, (brand() - 0.5) * 0.8);
+    var bs = (beach ? 1.0 : 0.75) + brand() * 0.65;
+    dummy.scale.set(bs, bs * (0.85 + brand() * 0.7), bs);
+    dummy.updateMatrix();
+    blades.setMatrixAt(bi, dummy.matrix);
+    bladeColor.set(beach ? 0xa89c62 : (brand() < 0.5 ? 0x4f7434 : 0x688c42));
+    bladeColor.offsetHSL(0, 0, (brand() - 0.5) * 0.08);
+    blades.setColorAt(bi, bladeColor);
+  }
+  blades.receiveShadow = true;
+  scene.add(blades);
+  var pebbleGeo = new THREE.DodecahedronGeometry(0.16, 0);
+  var pebbles = new THREE.InstancedMesh(pebbleGeo,
+    new THREE.MeshStandardMaterial({ roughness: 0.9 }), 420);
+  for (var pi = 0; pi < 420; pi++) {
+    var pa = brand() * Math.PI * 2, pr2 = 14 + brand() * 56;
+    var px2 = Math.cos(pa) * pr2, pz2 = Math.sin(pa) * pr2;
+    dummy.position.set(px2, terrainHeight(px2, pz2) + 0.02, pz2);
+    dummy.rotation.set(brand() * 3, brand() * 3, brand() * 3);
+    var ps = 0.5 + brand() * 1.7;
+    dummy.scale.set(ps, ps * 0.55, ps);
+    dummy.updateMatrix();
+    pebbles.setMatrixAt(pi, dummy.matrix);
+    bladeColor.set([0x8d8a80, 0xa89a82, 0x6f6e66, 0xd8cdb4][pi % 4]);
+    pebbles.setColorAt(pi, bladeColor);
+  }
+  pebbles.castShadow = true; pebbles.receiveShadow = true;
+  scene.add(pebbles);
 
   /* foam rings at shoreline */
   for (var i = 0; i < 3; i++) {
@@ -620,7 +833,29 @@ function buildEnvironment() {
   }
 
   /* palm trees */
-  var trunkMat = mat(0x7a5c3d, 0.95), frondMat = mat(0x3f7031, 0.9), frondMat2 = mat(0x52853d, 0.9);
+  var trunkMat = mat(0xcbb59a, 0.95, 0, trunkTex);
+  var frondMat = new THREE.MeshStandardMaterial({ color: 0x3f7031, roughness: 0.9, side: THREE.DoubleSide });
+  var frondMat2 = new THREE.MeshStandardMaterial({ color: 0x54853d, roughness: 0.9, side: THREE.DoubleSide });
+  /* tapered, arcing palm frond ribbon (length along +Z, drooping tip) */
+  function frondGeometry(len) {
+    var segs = 9, verts = [], idx = [];
+    for (var i = 0; i <= segs; i++) {
+      var t = i / segs;
+      var w = 0.46 * Math.sin(Math.PI * Math.min(1, 0.15 + t * 0.95)) * (1 - t * 0.55);
+      var y = Math.sin(t * 1.85) * 0.62 - t * t * len * 0.34;
+      var z = t * len;
+      verts.push(-w, y - Math.abs(w) * 0.35, z, 0, y + 0.05, z, w, y - Math.abs(w) * 0.35, z);
+      if (i < segs) {
+        var a0 = i * 3;
+        idx.push(a0, a0 + 3, a0 + 1, a0 + 1, a0 + 3, a0 + 4, a0 + 1, a0 + 4, a0 + 2, a0 + 2, a0 + 4, a0 + 5);
+      }
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
+  }
   var seed = 7;
   function srand() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
   for (var p = 0; p < 20; p++) {
@@ -643,32 +878,27 @@ function buildEnvironment() {
     }
     var crown = new THREE.Group();
     crown.position.set(bendX, bendY + 0.1, 0);
-    for (var f = 0; f < 10; f++) {
-      var upper = f >= 7;
-      var frondLen = upper ? 2.7 : 3.9;
-      var frond = new THREE.Mesh(new THREE.ConeGeometry(0.5, frondLen, 6), f % 2 ? frondMat : frondMat2);
-      frond.geometry.translate(0, frondLen / 2, 0);
-      frond.scale.set(1, 1, 0.13);
-      var fa = (f / (upper ? 3 : 7)) * Math.PI * 2 + (upper ? 0.5 : 0) + srand() * 0.3;
-      var droop = upper ? 0.62 : 1.22;
+    for (var f = 0; f < 11; f++) {
+      var upper = f >= 8;
+      var frondLen = upper ? 2.9 : 4.1;
+      var frond = new THREE.Mesh(frondGeometry(frondLen), f % 2 ? frondMat : frondMat2);
+      var fa = (f / (upper ? 3 : 8)) * Math.PI * 2 + (upper ? 0.5 : 0) + srand() * 0.3;
       frond.rotation.order = "YXZ";
-      frond.rotation.y = -fa;
-      frond.rotation.z = -droop;
+      frond.rotation.y = fa;
+      frond.rotation.x = upper ? -0.52 : -0.08 - srand() * 0.22;
       frond.castShadow = true;
       crown.add(frond);
-      var frond2 = new THREE.Mesh(new THREE.ConeGeometry(0.34, frondLen * 0.72, 5), f % 2 ? frondMat2 : frondMat);
-      frond2.geometry.translate(0, frondLen * 0.36, 0);
-      frond2.scale.set(1, 1, 0.13);
+      var frond2 = new THREE.Mesh(frondGeometry(frondLen * 0.74), f % 2 ? frondMat2 : frondMat);
       frond2.rotation.order = "YXZ";
-      frond2.rotation.y = -fa + 0.34;
-      frond2.rotation.z = -(droop + 0.28);
+      frond2.rotation.y = fa + 0.36;
+      frond2.rotation.x = upper ? -0.3 : 0.14;
       frond2.castShadow = false;
       crown.add(frond2);
     }
     crown.add(sph(0.3, mat(0x6b4e2e, 0.9), 0.25, -0.25, 0.1));
     crown.add(sph(0.26, mat(0x6b4e2e, 0.9), -0.3, -0.3, -0.15));
     palm.add(crown);
-    palm.position.set(px, 0, pz);
+    palm.position.set(px, terrainHeight(px, pz) - 0.12, pz);
     palm.rotation.y = srand() * Math.PI * 2;
     palm.userData.crown = crown;
     palm.userData.phase = srand() * 6.28;
@@ -680,7 +910,7 @@ function buildEnvironment() {
   for (var r = 0; r < 16; r++) {
     var ra = srand() * Math.PI * 2, rr = 46 + srand() * 26;
     var rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.7 + srand() * 1.6, 0), rockMat);
-    rock.position.set(Math.cos(ra) * rr, 0.3, Math.sin(ra) * rr);
+    rock.position.set(Math.cos(ra) * rr, terrainHeight(Math.cos(ra) * rr, Math.sin(ra) * rr) + 0.25, Math.sin(ra) * rr);
     rock.rotation.set(srand() * 3, srand() * 3, srand() * 3);
     rock.scale.y = 0.65; rock.castShadow = true; rock.receiveShadow = true;
     scene.add(rock);
@@ -689,21 +919,21 @@ function buildEnvironment() {
   for (var t = 0; t < 42; t++) {
     var ta = srand() * Math.PI * 2, tr = 12 + srand() * 32;
     var tuft = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.9 + srand() * 0.7, 5), tuftMat);
-    tuft.position.set(Math.cos(ta) * tr, 0.45, Math.sin(ta) * tr);
+    tuft.position.set(Math.cos(ta) * tr, terrainHeight(Math.cos(ta) * tr, Math.sin(ta) * tr) + 0.4, Math.sin(ta) * tr);
     scene.add(tuft);
   }
 
   /* low dunes on the beach + grass mounds inland */
   for (var du = 0; du < 15; du++) {
     var da = srand() * Math.PI * 2, dr = 50 + srand() * 19;
-    var dune = sph(3.2 + srand() * 4.5, mat(0xf2e2ba, 0.97, 0, sandTex), Math.cos(da) * dr, -0.55, Math.sin(da) * dr);
+    var dune = sph(3.2 + srand() * 4.5, mat(0xf2e2ba, 0.97, 0, sandTex), Math.cos(da) * dr, terrainHeight(Math.cos(da) * dr, Math.sin(da) * dr) - 0.5, Math.sin(da) * dr);
     dune.scale.y = 0.20 + srand() * 0.1;
     dune.receiveShadow = true; dune.castShadow = false;
     scene.add(dune);
   }
   for (var gm = 0; gm < 10; gm++) {
     var ga = srand() * Math.PI * 2, gr = 19 + srand() * 22;
-    var mound = sph(2.6 + srand() * 3.4, mat(0xe4e8d2, 0.97, 0, grassTex), Math.cos(ga) * gr, -0.5, Math.sin(ga) * gr);
+    var mound = sph(2.6 + srand() * 3.4, mat(0xe4e8d2, 0.97, 0, grassTex), Math.cos(ga) * gr, terrainHeight(Math.cos(ga) * gr, Math.sin(ga) * gr) - 0.45, Math.sin(ga) * gr);
     mound.scale.y = 0.17;
     mound.receiveShadow = true; mound.castShadow = false;
     scene.add(mound);
@@ -715,7 +945,7 @@ function buildEnvironment() {
     var bx = Math.cos(ba) * br, bz = Math.sin(ba) * br;
     for (var bp = 0; bp < 3; bp++) {
       var puffB = sph(0.65 + srand() * 0.75, bushMats[bp % 3],
-        bx + (srand() - 0.5) * 1.3, 0.55 + srand() * 0.45, bz + (srand() - 0.5) * 1.3);
+        bx + (srand() - 0.5) * 1.3, terrainHeight(bx, bz) + 0.5 + srand() * 0.45, bz + (srand() - 0.5) * 1.3);
       puffB.scale.y = 0.72; puffB.castShadow = false;
       scene.add(puffB);
     }
@@ -739,6 +969,13 @@ function buildEnvironment() {
       puff.position.set(q * 6 - puffs * 2.8 + (srand() - 0.5) * 4, (srand() - 0.5) * 3.2, (srand() - 0.5) * 5);
       puff.scale.set(17 + srand() * 17, 6 + srand() * 5.5, 1);
       cloud.add(puff);
+      var shadePuff = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: softTexture, color: 0x9db4c2, transparent: true,
+        opacity: 0.22 + srand() * 0.16, depthWrite: false, fog: false
+      }));
+      shadePuff.position.set(puff.position.x + 1.5, puff.position.y - 2.1, puff.position.z);
+      shadePuff.scale.set(puff.scale.x * 0.9, puff.scale.y * 0.72, 1);
+      cloud.add(shadePuff);
     }
     var ca = srand() * Math.PI * 2, cr = 150 + srand() * 170;
     cloud.position.set(Math.cos(ca) * cr, 62 + srand() * 34, Math.sin(ca) * cr);
@@ -986,6 +1223,9 @@ function buildInfantry(para) {
   g.add(box(0.64, 0.14, 0.4, mat(0x33302a, 0.9), 0, 0.86, 0));
   g.add(box(0.5, 0.55, 0.2, mat(0x3e4634, 0.95), 0, 1.3, -0.3)); /* pack */
   g.add(sph(0.27, skin, 0, 1.95, 0));
+  var goggles = box(0.44, 0.13, 0.1, new THREE.MeshPhysicalMaterial({ color: 0x14242c, roughness: 0.15, metalness: 0.3 }), 0, 1.99, 0.23);
+  g.add(goggles);
+  g.add(box(0.3, 0.18, 0.06, mat(0x46523a, 0.95), 0, 1.78, 0.24)); /* face wrap */
   var helmet = sph(0.33, mat(0xffffff, 0.75, 0.1, camoTex), 0, 2.04, 0);
   helmet.scale.y = 0.62; g.add(helmet);
   g.add(cyl(0.37, 0.39, 0.07, mat(0x46523a, 0.8), 0, 1.96, 0, 14));
@@ -1028,7 +1268,7 @@ function buildInfantry(para) {
 }
 function buildAPC() {
   var g = new THREE.Group();
-  var hull = mat(0xffffff, 0.62, 0.3, camoTex), dark = mat(0x39412f, 0.7, 0.3);
+  var hull = mat(0xffffff, 0.55, 0.38, armorTex), dark = mat(0x39412f, 0.65, 0.35);
   var body = box(2.6, 1.35, 5.6, hull, 0, 1.25, 0); g.add(body);
   [-0.85, 0.85].forEach(function (hx) {
     var lamp = sph(0.17, new THREE.MeshStandardMaterial({ color: 0xfff2c8, emissive: 0xffdf9a, emissiveIntensity: 0.7, roughness: 0.3 }), hx, 1.35, 3.55);
@@ -1057,7 +1297,7 @@ function buildAPC() {
 }
 function buildTank() {
   var g = new THREE.Group();
-  var hull = mat(0xf0f2e4, 0.58, 0.35, camoTex), dark = mat(0x333d2b, 0.65, 0.35);
+  var hull = mat(0xf0f2e4, 0.52, 0.42, armorTex), dark = mat(0x333d2b, 0.6, 0.4);
   g.add(box(3.1, 1.05, 6.4, hull, 0, 1.15, 0));
   var glacis = box(3.0, 0.8, 1.5, hull, 0, 1.0, 3.6); glacis.rotation.x = 0.5; g.add(glacis);
   [-1.55, 1.55].forEach(function (x) {
@@ -1094,7 +1334,7 @@ function buildTank() {
 }
 function buildHeli() {
   var g = new THREE.Group();
-  var body = mat(0xe8ecdc, 0.48, 0.4, camoTex), dark = mat(0x2e362e, 0.55, 0.4);
+  var body = mat(0xe8ecdc, 0.42, 0.45, armorTex), dark = mat(0x2e362e, 0.5, 0.45);
   var fuselage = sph(1.55, body, 0, 0, 0.4); fuselage.scale.set(0.95, 0.92, 1.7); g.add(fuselage);
   var cockpit = sph(1.05, new THREE.MeshPhysicalMaterial({ color: 0x1c3038, roughness: 0.12, metalness: 0.2 }), 0, 0.28, 1.85);
   cockpit.scale.set(0.9, 0.85, 1.1); g.add(cockpit);
@@ -1162,10 +1402,18 @@ scene.add(ambientHeli);
 
 /* ============================ SPAWNING & WAVES ============================ */
 function waveComposition(wave) {
-  if (wave === 1) return ["infantry","infantry","infantry","infantry","apc","infantry","infantry","heli"];
+  var cm = diff().countMul;
+  if (wave === 1) {
+    if (state.difficulty === "easy") return ["infantry","infantry","infantry","apc","infantry","heli"];
+    if (state.difficulty === "hard") return ["infantry","infantry","infantry","apc","infantry","para","infantry","heli","infantry","apc"];
+    return ["infantry","infantry","infantry","infantry","apc","infantry","infantry","heli"];
+  }
   var list = [];
-  var inf = 5 + wave, apc = 1 + Math.floor((wave - 1) * 0.5), tank = Math.floor(wave * 0.5),
-      heli = 1 + Math.floor((wave - 1) * 0.4), para = wave >= 2 ? wave : 0, jet = wave >= 3 ? Math.floor((wave - 1) * 0.5) : 0;
+  var inf = Math.round((5 + wave) * cm), apc = Math.max(1, Math.round((1 + (wave - 1) * 0.5) * cm)),
+      tank = Math.round(wave * 0.5 * cm),
+      heli = Math.max(1, Math.round((1 + (wave - 1) * 0.4) * cm)),
+      para = wave >= 2 ? Math.round(wave * cm) : 0,
+      jet = wave >= 3 ? Math.round((wave - 1) * 0.5 * cm) : 0;
   for (var i = 0; i < inf; i++) list.push("infantry");
   for (i = 0; i < apc; i++) list.push("apc");
   for (i = 0; i < tank; i++) list.push("tank");
@@ -1185,16 +1433,17 @@ function spawnEnemy(type) {
   var group = BUILDERS[type]();
   var angle = Math.random() * Math.PI * 2;
   var e = {
-    type: type, def: def, group: group, hp: def.hp * scale, maxHp: def.hp * scale,
-    speed: def.speed * rand(0.88, 1.12) * (1 + Math.min(state.wave - 1, 10) * 0.02),
-    shotTimer: rand(1.6, 3.2), phase: rand(0, 6.28), flash: 0, dead: false,
+    type: type, def: def, group: group,
+    hp: def.hp * scale * diff().enemyHp, maxHp: def.hp * scale * diff().enemyHp,
+    speed: def.speed * diff().enemySpeed * rand(0.88, 1.12) * (1 + Math.min(state.wave - 1, 10) * 0.02),
+    shotTimer: rand(1.6, 3.2) / Math.max(0.6, diff().enemyDmg), phase: rand(0, 6.28), flash: 0, dead: false,
     orbitDir: Math.random() < 0.5 ? 1 : -1, bombed: false, landed: type !== "para",
     weavePhase: rand(0, 6.28), turretKick: 0,
     vel: new THREE.Vector3()
   };
   if (type === "infantry" || type === "apc" || type === "tank") {
     var r = type === "infantry" ? rand(66, 76) : rand(72, 84);
-    group.position.set(Math.cos(angle) * r, 0, Math.sin(angle) * r);
+    group.position.set(Math.cos(angle) * r, terrainHeight(Math.cos(angle) * r, Math.sin(angle) * r), Math.sin(angle) * r);
   } else if (type === "para") {
     var pr = rand(42, 62);
     group.position.set(Math.cos(angle) * pr, rand(30, 40), Math.sin(angle) * pr);
@@ -1229,11 +1478,150 @@ function enemyCenter(e) {
   return new THREE.Vector3(p.x, p.y + (e.def.air && e.type !== "para" ? 0 : e.def.centerY), p.z);
 }
 
+/* ============================ PARACHUTE AMMO DROPS ============================ */
+function buildAmmoDrop() {
+  var g = new THREE.Group();
+  var crateMats = [];
+  for (var i = 0; i < 6; i++) crateMats.push(mat(0xffffff, 0.72, 0.08, ammoTex));
+  var crate = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.7, 1.7), crateMats);
+  crate.castShadow = true; crate.receiveShadow = true;
+  g.add(crate);
+  var strapMat = mat(0x2e2a22, 0.85);
+  g.add(box(1.78, 0.16, 0.3, strapMat, 0, 0.45, 0));
+  g.add(box(0.3, 0.16, 1.78, strapMat, 0, 0.45, 0));
+  g.add(box(1.78, 0.16, 0.3, strapMat, 0, -0.5, 0));
+  /* striped canopy */
+  var chute = new THREE.Group();
+  var canopy = new THREE.Mesh(
+    new THREE.SphereGeometry(3.1, 20, 9, 0, Math.PI * 2, 0, Math.PI / 2.35),
+    new THREE.MeshStandardMaterial({ map: chuteTex, roughness: 0.85, side: THREE.DoubleSide })
+  );
+  canopy.position.y = 4.6; canopy.scale.y = 0.52; canopy.castShadow = true;
+  chute.add(canopy);
+  var linePts = [];
+  for (var li = 0; li < 8; li++) {
+    var la = (li / 8) * Math.PI * 2;
+    linePts.push(new THREE.Vector3(Math.cos(la) * 2.85, 4.35, Math.sin(la) * 2.85));
+    linePts.push(new THREE.Vector3(Math.cos(la) * 0.7, 0.9, Math.sin(la) * 0.7));
+  }
+  chute.add(new THREE.LineSegments(
+    new THREE.BufferGeometry().setFromPoints(linePts),
+    new THREE.LineBasicMaterial({ color: 0x2e2a22 })
+  ));
+  g.add(chute);
+  /* blinking green beacon so the drop reads at distance */
+  var beacon = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: softTexture, color: 0x7ee787, transparent: true, opacity: 0.9,
+    blending: THREE.AdditiveBlending, depthWrite: false
+  }));
+  beacon.position.y = 1.15; beacon.scale.set(2.6, 2.6, 1);
+  g.add(beacon);
+  var beam = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.9, 34, 10, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0x7ee787, transparent: true, opacity: 0.13,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  beam.position.y = -17;
+  g.add(beam);
+  g.userData = { crate: crate, chute: chute, canopy: canopy, beacon: beacon, beam: beam };
+  return g;
+}
+function spawnAmmoDrop() {
+  if (state.mode !== "playing" || state.drops.length >= 2) return;
+  var group = buildAmmoDrop();
+  /* drop it in view of the gunner, off to one side of the bunker */
+  var fwdAngle = Math.atan2(-Math.sin(state.targetYaw), -Math.cos(state.targetYaw));
+  var a = fwdAngle + rand(-1.05, 1.05);
+  var r = rand(19, 30);
+  var x = Math.cos(a) * r, z = Math.sin(a) * r;
+  group.position.set(x, rand(38, 46), z);
+  scene.add(group);
+  state.drops.push({
+    group: group, phase: rand(0, 6.28), landed: false, landTimer: 0,
+    chuteHit: false, fallSpeed: diff().dropFall, baseX: x, baseZ: z, spin: rand(-0.25, 0.25)
+  });
+  showBanner("AMMO DROP", "SHOOT THE PARACHUTE CRATE TO COLLECT IT", 2.2);
+  tone(880, 880, 0.12, 0.16, "square");
+  setTimeout(function () { tone(1174, 1174, 0.16, 0.16, "square"); }, 160);
+  updateSupplyAlert();
+}
+function updateSupplyAlert() {
+  if (el.supplyAlert) {
+    el.supplyAlert.style.display =
+      (state.mode === "playing" && state.drops.some(function (d) { return !d.landed; })) ? "block" : "none";
+  }
+}
+function collectAmmoDrop(drop, shotDown) {
+  var amounts = diff().dropAmmo;
+  var parts = [];
+  WEAPONS.forEach(function (w, i) {
+    state.ammo[i].reserve += amounts[i];
+    parts.push(w.short + " +" + amounts[i]);
+  });
+  var bonus = shotDown ? Math.round(150 * diff().scoreMul) : 0;
+  if (bonus) state.score += bonus;
+  scorePopup("AMMO RESUPPLIED" + (bonus ? "  +" + bonus : ""));
+  showBanner("AMMO COLLECTED", parts.join(" · "), 2.6);
+  burst(drop.group.position.clone(), 0x7ee787, 18, 5, 0.8, 1.7, 0.85, 2, 0.6);
+  burst(drop.group.position.clone(), 0xffd98a, 10, 4, 0.6, 1.3, 0.9, 3, 0.5);
+  tone(659, 659, 0.14, 0.2, "triangle");
+  setTimeout(function () { tone(988, 988, 0.24, 0.2, "triangle"); }, 140);
+  scene.remove(drop.group);
+  var idx = state.drops.indexOf(drop);
+  if (idx >= 0) state.drops.splice(idx, 1);
+  state.dropTimer = diff().dropEvery * rand(0.85, 1.15);
+  updateSupplyAlert();
+  updateHUD();
+}
+function updateAmmoDrops(dt) {
+  for (var i = state.drops.length - 1; i >= 0; i--) {
+    var d = state.drops[i], g = d.group, pos = g.position;
+    d.phase += dt;
+    var u = g.userData;
+    u.beacon.material.opacity = 0.45 + Math.abs(Math.sin(d.phase * 4.2)) * 0.55;
+    var bs = 2.2 + Math.sin(d.phase * 4.2) * 0.7;
+    u.beacon.scale.set(bs, bs, 1);
+    if (!d.landed) {
+      pos.y -= d.fallSpeed * dt * (d.chuteHit ? 3.4 : 1);
+      pos.x = d.baseX + Math.sin(d.phase * 0.85) * 1.7;
+      pos.z = d.baseZ + Math.cos(d.phase * 0.7) * 1.4;
+      g.rotation.y += d.spin * dt;
+      g.rotation.z = Math.sin(d.phase * 0.85) * 0.13; /* pendulum sway */
+      g.rotation.x = Math.cos(d.phase * 0.7) * 0.09;
+      var breathe = 1 + Math.sin(d.phase * 1.7) * 0.04;
+      u.canopy.scale.set(breathe, 0.52, breathe);
+      if (Math.random() < dt * 6) { /* signal smoke trail */
+        spawnParticle(pos.clone().add(new THREE.Vector3(0, 1.1, 0)),
+          new THREE.Vector3(0, 0.7, 0), 0.9, 1.0, 0x7ee787, 0.4, -0.5, 1.4);
+      }
+      var groundY = terrainHeight(pos.x, pos.z) + 0.88;
+      if (pos.y <= groundY) {
+        pos.y = groundY;
+        d.landed = true; d.landTimer = 2.4;
+        g.rotation.z = rand(-0.08, 0.08); g.rotation.x = rand(-0.08, 0.08);
+        burst(pos.clone().setY(groundY - 0.6), 0xd9bd85, 16, 4, 0.8, 1.6, 0.7, 4, 0.7);
+        noiseBurst(0.22, 500, 0.35);
+        updateSupplyAlert();
+      }
+    } else {
+      /* canopy collapses beside the crate while the crew hauls it in */
+      u.chute.position.y = Math.max(-3.4, u.chute.position.y - dt * 3.2);
+      u.chute.position.x = Math.min(2.6, u.chute.position.x + dt * 2.2);
+      u.canopy.scale.y = Math.max(0.1, u.canopy.scale.y - dt * 0.5);
+      u.beam.visible = false;
+      d.landTimer -= dt;
+      if (d.landTimer <= 0) {
+        if (state.mode === "playing") collectAmmoDrop(d, false);
+        else { scene.remove(g); state.drops.splice(i, 1); }
+      }
+    }
+  }
+}
+
 /* ============================ HUD ============================ */
 var el = {};
 ["healthBar","healthNum","waveVal","scoreVal","hostilesVal","banner","bannerBig","bannerSub",
  "hitmarker","scorePop","vignette","lowHealth","weapons","startOverlay","overOverlay",
- "finalScore","finalWave","finalKills","finalAcc","overLine","pauseBtn","muteBtn","fireBtn","aimPrompt","crosshair"]
+ "finalScore","finalWave","finalKills","finalAcc","finalMode","overLine","pauseBtn","muteBtn","fireBtn","aimPrompt","crosshair",
+ "supplyAlert","modeBtn","modeDesc"]
  .forEach(function (id) { el[id] = document.getElementById(id); });
 
 var weaponBtns = [];
@@ -1247,14 +1635,15 @@ WEAPONS.forEach(function (w, i) {
   weaponBtns.push(btn);
 });
 function updateHUD() {
-  el.healthBar.style.width = clamp(state.health, 0, 100) + "%";
-  el.healthBar.className = state.health <= 30 ? "low" : "";
+  var healthFrac = clamp(state.health / diff().maxHealth, 0, 1);
+  el.healthBar.style.width = (healthFrac * 100) + "%";
+  el.healthBar.className = healthFrac <= 0.3 ? "low" : "";
   el.healthBar.id = "healthBar";
   el.healthNum.textContent = Math.max(0, Math.ceil(state.health));
   el.waveVal.textContent = state.wave > 0 ? state.wave : "–";
   el.scoreVal.textContent = state.score.toLocaleString();
   el.hostilesVal.textContent = state.enemies.length + state.spawnQueue.length;
-  el.lowHealth.style.opacity = (state.mode === "playing" && state.health <= 30)
+  el.lowHealth.style.opacity = (state.mode === "playing" && state.health <= diff().maxHealth * 0.3)
     ? (0.45 + Math.sin(state.time * 5) * 0.25) : 0;
   weaponBtns.forEach(function (btn, i) {
     var a = state.ammo[i];
@@ -1325,6 +1714,17 @@ function drawRadar() {
     g.fillStyle = e.def.armor ? "#ff5a3c" : (e.def.air ? "#ffb340" : "#f2ecd9");
     g.fill();
   });
+  state.drops.forEach(function (d) {
+    var p = d.group.position;
+    var relX = p.x * right.x + p.z * right.z;
+    var relZ = p.x * fwd.x + p.z * fwd.z;
+    var x = C + clamp(relX / 135, -1, 1) * R;
+    var y = C - clamp(relZ / 135, -1, 1) * R;
+    g.save(); g.translate(x, y); g.rotate(Math.PI / 4);
+    g.fillStyle = "#7ee787"; g.fillRect(-5, -5, 10, 10);
+    g.strokeStyle = "#eaffea"; g.lineWidth = 1.5; g.strokeRect(-5, -5, 10, 10);
+    g.restore();
+  });
   g.beginPath();
   g.moveTo(C, C - 9); g.lineTo(C - 6, C + 7); g.lineTo(C + 6, C + 7); g.closePath();
   g.fillStyle = "#ffd98a"; g.fill();
@@ -1381,7 +1781,7 @@ function damageEnemy(e, dmg, hitPos) {
 function killEnemy(e, hitPos) {
   e.dead = true;
   state.kills++;
-  var gained = e.def.score;
+  var gained = Math.round(e.def.score * diff().scoreMul);
   state.score += gained;
   scorePopup("+" + gained + "  " + e.def.label.toUpperCase());
   var center = enemyCenter(e);
@@ -1455,7 +1855,7 @@ function fireWeapon() {
   }
 
   if (w.kind === "hitscan") {
-    var best = null, bestT = Infinity, bestPoint = null;
+    var best = null, bestT = Infinity, bestPoint = null, bestDrop = null, bestCanopy = null;
     state.enemies.forEach(function (e) {
       var center = enemyCenter(e);
       var toC = new THREE.Vector3().subVectors(center, camera.position);
@@ -1464,11 +1864,41 @@ function fireWeapon() {
       var closest = camera.position.clone().addScaledVector(dir, t);
       var dist = closest.distanceTo(center);
       var tolerance = e.def.radius + t * 0.006;
-      if (dist < tolerance && t < bestT) { best = e; bestT = t; bestPoint = closest; }
+      if (dist < tolerance && t < bestT) { best = e; bestT = t; bestPoint = closest; bestDrop = null; bestCanopy = null; }
     });
-    var end = best ? bestPoint : camera.position.clone().addScaledVector(dir, 190);
+    state.drops.forEach(function (d) {
+      if (d.landed) return;
+      var crateC = d.group.position;
+      var canopyC = crateC.clone(); canopyC.y += 4.6;
+      [[crateC, 1.55, "crate"], [canopyC, 3.0, "canopy"]].forEach(function (target) {
+        var toC = new THREE.Vector3().subVectors(target[0], camera.position);
+        var t = toC.dot(dir);
+        if (t < 2) return;
+        var closest = camera.position.clone().addScaledVector(dir, t);
+        if (closest.distanceTo(target[0]) < target[1] + t * 0.006 && t < bestT) {
+          best = null; bestT = t; bestPoint = closest;
+          bestDrop = target[2] === "crate" ? d : null;
+          bestCanopy = target[2] === "canopy" ? d : null;
+        }
+      });
+    });
+    var end = bestPoint || camera.position.clone().addScaledVector(dir, 190);
     spawnTracer(origin, end, w.tracer, w.id === "vulcan" ? 0.8 : 1);
-    if (best) {
+    if (bestDrop || bestCanopy) {
+      state.hits++;
+      el.hitmarker.style.opacity = 1;
+      state.hitmarkTimer = 0.12;
+      sfxHit();
+      if (bestDrop) {
+        burst(bestPoint, 0x7ee787, 8, 4, 0.4, 1.1, 0.9, 3);
+        collectAmmoDrop(bestDrop, true);
+      } else if (!bestCanopy.chuteHit) {
+        bestCanopy.chuteHit = true;
+        bestCanopy.group.userData.canopy.scale.set(0.45, 0.2, 0.45);
+        scorePopup("CHUTE HIT — CRATE FALLING FAST");
+        burst(bestPoint, 0xe8e2d2, 8, 3.5, 0.6, 1.2, 0.8, 2);
+      }
+    } else if (best) {
       state.hits++;
       el.hitmarker.style.opacity = 1;
       state.hitmarkTimer = 0.12;
@@ -1481,7 +1911,7 @@ function fireWeapon() {
       var groundT = dir.y < -0.01 ? (0.2 - camera.position.y) / dir.y : 0;
       if (groundT > 4 && groundT < 190) {
         var gp = camera.position.clone().addScaledVector(dir, groundT);
-        if (gp.length() < 78) burst(gp, 0xd9bd85, 5, 2.6, 0.55, 1.1, 0.65, 4, 0.7);
+        if (gp.length() < 78) { gp.y = terrainHeight(gp.x, gp.z) + 0.3; burst(gp, 0xd9bd85, 5, 2.6, 0.55, 1.1, 0.65, 4, 0.7); }
       }
     }
   } else {
@@ -1545,6 +1975,12 @@ function explodeProjectile(p, pos) {
       damageEnemy(e, w.dmg * mult * falloff, center);
     }
   });
+  state.drops.slice().forEach(function (d) {
+    if (!d.landed && d.group.position.distanceTo(pos) < w.splash + 1.6) {
+      hitAny = true;
+      collectAmmoDrop(d, true);
+    }
+  });
   if (hitAny) {
     state.hits++;
     el.hitmarker.style.opacity = 1;
@@ -1579,7 +2015,12 @@ function updateProjectiles(dt) {
       var e = state.enemies[j];
       if (enemyCenter(e).distanceTo(pos) < e.def.radius + 0.7) { boom = pos.clone(); break; }
     }
-    if (!boom && pos.y <= 0.25 && pos.length() < 160) boom = pos.clone().setY(0.4);
+    if (!boom) {
+      for (var dj = 0; dj < state.drops.length; dj++) {
+        if (!state.drops[dj].landed && state.drops[dj].group.position.distanceTo(pos) < 2.1) { boom = pos.clone(); break; }
+      }
+    }
+    if (!boom && pos.length() < 160 && pos.y <= terrainHeight(pos.x, pos.z) + 0.25) boom = pos.clone().setY(terrainHeight(pos.x, pos.z) + 0.4);
     if (!boom && p.life <= 0) boom = pos.clone();
     if (boom) {
       explodeProjectile(p, boom);
@@ -1593,14 +2034,14 @@ function updateProjectiles(dt) {
 function enemyShoot(e) {
   var from = enemyCenter(e).clone();
   from.y += e.type === "tank" ? 0.7 : 0.3;
-  var hitChance = e.type === "tank" ? 0.92 : 0.72;
+  var hitChance = clamp((e.type === "tank" ? 0.92 : 0.72) + diff().hitChance, 0.25, 0.97);
   var target = new THREE.Vector3(rand(-2.6, 2.6), rand(2.6, 4.6), rand(-2.6, 2.6));
   var dist = from.length();
   if (e.type === "tank") e.turretKick = 1;
   spawnTracer(from, target, e.type === "tank" ? 0xff8a5c : 0xff6a4a, e.type === "tank" ? 3.2 : 1);
   noiseBurst(0.12, 1400, clamp(26 / dist, 0.04, 0.3), "bandpass");
   if (Math.random() < hitChance) {
-    hurtBunker(e.def.dmg * rand(0.8, 1.2), from);
+    hurtBunker(e.def.dmg * diff().enemyDmg * rand(0.8, 1.2), from);
   } else {
     burst(target, 0xd9bd85, 4, 2.5, 0.4, 0.9, 0.6, 4);
   }
@@ -1625,7 +2066,7 @@ function updateEnemies(dt) {
         var perp = new THREE.Vector3(-toCenter.z, 0, toCenter.x);
         pos.addScaledVector(toCenter, e.speed * dt);
         pos.addScaledVector(perp, Math.sin(e.weavePhase) * dt * 0.55); /* weave, not on rails */
-        pos.y = Math.abs(Math.sin(e.phase)) * 0.12;
+        pos.y = terrainHeight(pos.x, pos.z) + Math.abs(Math.sin(e.phase)) * 0.12;
         g.lookAt(0, pos.y, 0);
         g.rotateX(0.14); /* lean into the run */
         if (Math.random() < dt * 5) {
@@ -1633,7 +2074,7 @@ function updateEnemies(dt) {
             0.6, 0.8, 0xd9bd85, 0.4, 2.5, 1.1);
         }
       } else {
-        pos.y *= Math.max(0, 1 - dt * 8);
+        pos.y += (terrainHeight(pos.x, pos.z) - pos.y) * Math.min(1, dt * 8);
         g.lookAt(0, pos.y, 0);
         e.shotTimer -= dt;
         if (e.shotTimer <= 0) { e.shotTimer = e.def.shotEvery * rand(0.8, 1.3); enemyShoot(e); }
@@ -1658,10 +2099,10 @@ function updateEnemies(dt) {
         var breathe = 1 + Math.sin(e.phase * 0.8) * 0.045;
         g.userData.chute.children[0].scale.set(breathe, 0.55, breathe);
       }
-      if (pos.y <= 0) {
-        pos.y = 0; e.landed = true; e.def = Object.assign({}, ENEMY_TYPES.infantry, { score: 150, label: "Paratrooper" });
+      if (pos.y <= terrainHeight(pos.x, pos.z)) {
+        pos.y = terrainHeight(pos.x, pos.z); e.landed = true; e.def = Object.assign({}, ENEMY_TYPES.infantry, { score: 150, label: "Paratrooper" });
         if (g.userData.chute) g.userData.chute.visible = false;
-        burst(pos.clone().setY(0.4), 0xd9bd85, 6, 2.5, 0.5, 1.1, 0.6, 4, 0.6);
+        burst(pos.clone().setY(pos.y + 0.4), 0xd9bd85, 6, 2.5, 0.5, 1.1, 0.6, 4, 0.6);
       }
     } else if (e.type === "apc" || e.type === "tank") {
       var driving = flatDist > e.def.stop;
@@ -1678,7 +2119,7 @@ function updateEnemies(dt) {
         e.shotTimer -= dt;
         if (e.shotTimer <= 0) { e.shotTimer = e.def.shotEvery * rand(0.85, 1.2); enemyShoot(e); }
       }
-      pos.y = driving ? Math.abs(Math.sin(state.time * 6.5 + e.phase * 3)) * 0.055 : 0;
+      pos.y = terrainHeight(pos.x, pos.z) + (driving ? Math.abs(Math.sin(state.time * 6.5 + e.phase * 3)) * 0.055 : 0);
       g.lookAt(0, pos.y, 0);
       if (driving) { /* suspension pitch & roll over rough ground */
         g.rotateX(Math.sin(state.time * 5.2 + e.phase * 4) * 0.018);
@@ -1729,7 +2170,7 @@ function updateEnemies(dt) {
       if (!e.bombed && flatDist < 20) {
         e.bombed = true;
         explosion(new THREE.Vector3(rand(-6, 6), 2.5, rand(-6, 6)), true);
-        hurtBunker(e.def.dmg, pos);
+        hurtBunker(e.def.dmg * diff().enemyDmg, pos);
         showBanner("BOMB HIT", "SHOOT JETS DOWN BEFORE THEY CROSS", 1.4);
       }
       if (flatDist > 230) {
@@ -1760,16 +2201,19 @@ function clearField() {
   state.enemies = [];
   state.projectiles.forEach(function (p) { scene.remove(p.mesh); });
   state.projectiles = [];
+  state.drops.forEach(function (d) { scene.remove(d.group); });
+  state.drops = [];
   state.spawnQueue = [];
 }
 function startGame() {
   initAudio();
   clearField();
   state.mode = "playing";
-  state.health = 100; state.score = 0; state.kills = 0; state.shots = 0; state.hits = 0;
+  state.health = diff().maxHealth; state.score = 0; state.kills = 0; state.shots = 0; state.hits = 0;
   state.yaw = state.targetYaw = 0.35; state.pitch = state.targetPitch = 0.02;
   state.cooldown = 0; state.reloading = 0; state.trigger = false; state.mouseArmed = state.mouseLocked;
   state.intermission = 0; state.shake = 0;
+  state.dropTimer = Math.round(diff().dropEvery * 0.55);
   resetAmmo();
   selectWeapon(0);
   el.startOverlay.classList.add("hidden");
@@ -1792,6 +2236,8 @@ function gameOver() {
   el.finalWave.textContent = state.wave;
   el.finalKills.textContent = state.kills;
   el.finalAcc.textContent = state.shots ? Math.round(state.hits / state.shots * 100) + "%" : "–";
+  el.finalMode.textContent = diff().short;
+  updateSupplyAlert();
   el.overLine.textContent = "The bunker held through wave " + state.wave + " before being overrun.";
   setTimeout(function () { if (state.mode === "over") el.overOverlay.classList.remove("hidden"); }, 1100);
 }
@@ -1807,6 +2253,33 @@ function togglePause() {
   }
   updateAimPrompt();
 }
+function setDifficulty(key, announce) {
+  if (!DIFFICULTIES[key]) return;
+  var oldMax = diff().maxHealth;
+  state.difficulty = key;
+  document.querySelectorAll(".modeBtn").forEach(function (btn) {
+    var selected = btn.getAttribute("data-mode") === key;
+    btn.classList.toggle("selected", selected);
+    btn.setAttribute("aria-pressed", selected ? "true" : "false");
+  });
+  if (el.modeBtn) el.modeBtn.textContent = diff().short;
+  if (el.modeDesc) el.modeDesc.textContent = diff().desc;
+  if (state.mode === "playing" || state.mode === "paused") {
+    /* keep the same health fraction under the new bunker strength */
+    state.health = clamp(state.health / oldMax, 0.05, 1) * diff().maxHealth;
+    state.dropTimer = Math.min(state.dropTimer, diff().dropEvery);
+    if (announce) showBanner(diff().label + " MODE", "APPLIES TO NEW ARRIVALS · AMMO DROP EVERY ~" + diff().dropEvery + "S", 2.2);
+  }
+  updateHUD();
+}
+function cycleDifficulty() {
+  var next = MODE_ORDER[(MODE_ORDER.indexOf(state.difficulty) + 1) % MODE_ORDER.length];
+  setDifficulty(next, true);
+}
+document.querySelectorAll(".modeBtn").forEach(function (btn) {
+  btn.addEventListener("click", function () { initAudio(); setDifficulty(btn.getAttribute("data-mode"), false); tone(700, 900, 0.07, 0.1, "square"); });
+});
+if (el.modeBtn) el.modeBtn.addEventListener("click", function () { initAudio(); cycleDifficulty(); });
 document.getElementById("startBtn").addEventListener("click", startGame);
 document.getElementById("againBtn").addEventListener("click", startGame);
 el.pauseBtn.addEventListener("click", function () { initAudio(); togglePause(); });
@@ -1929,6 +2402,7 @@ window.addEventListener("keydown", function (ev) {
   if (k === "q") selectWeapon((state.weapon + WEAPONS.length - 1) % WEAPONS.length);
   if (k === "e") selectWeapon((state.weapon + 1) % WEAPONS.length);
   if (k === "r") startReload();
+  if (k === "m") cycleDifficulty();
   if (k === "p" || k === "escape") togglePause();
   if (k === " " && !ev.repeat) { state.trigger = true; attemptFire(); }
 });
@@ -1997,7 +2471,7 @@ function animate(now) {
       if (state.mode === "menu") state.targetYaw += dt * 0.055;
       state.targetPitch = state.mode === "menu" ? 0.03 : -0.05;
       updateParticles(dt); updateTracers(dt);
-      if (state.mode === "over") updateEnemies(dt);
+      if (state.mode === "over") { updateEnemies(dt); updateAmmoDrops(dt); }
     } else if (state.mode === "playing") {
       /* keyboard / button turning */
       var turnSpeed = 1.65;
@@ -2010,24 +2484,21 @@ function animate(now) {
       /* spawning */
       if (state.spawnQueue.length > 0) {
         state.spawnTimer -= dt;
-        var aliveCap = Math.min(11, 6 + state.wave); /* wave 1: max 7 at once */
+        var aliveCap = Math.max(4, Math.min(13, 6 + state.wave + diff().capBonus));
         if (state.spawnTimer <= 0 && state.enemies.length < aliveCap) {
           spawnEnemy(state.spawnQueue.shift());
-          /* wave 1: ~4s between arrivals; tightens slowly, never below ~1.6s */
-          state.spawnTimer = Math.max(1.6, 4.2 - state.wave * 0.25) * rand(0.8, 1.2);
+          /* wave 1 moderate: ~4s between arrivals; difficulty stretches/squeezes it */
+          state.spawnTimer = Math.max(1.1, (4.2 - state.wave * 0.25) * diff().spawnMul) * rand(0.8, 1.2);
           updateHUD();
         }
       } else if (state.enemies.length === 0) {
         if (state.intermission <= 0) {
-          state.intermission = 5.5;
-          var bonus = 250 * state.wave;
+          state.intermission = 7;
+          var bonus = Math.round(250 * state.wave * diff().scoreMul);
           state.score += bonus;
-          state.health = Math.min(100, state.health + 14);
-          WEAPONS.forEach(function (w, i) {
-            state.ammo[i].reserve += Math.ceil(w.reserve * 0.55);
-            if (state.ammo[i].mag === 0) state.ammo[i].mag = Math.min(w.mag, state.ammo[i].reserve), state.ammo[i].reserve -= state.ammo[i].mag;
-          });
-          showBanner("WAVE " + state.wave + " CLEARED", "+" + bonus + " BONUS · +14 REPAIRS · AMMO RESUPPLIED", 3.4);
+          state.health = Math.min(diff().maxHealth, state.health + diff().repair);
+          if (state.drops.length === 0) spawnAmmoDrop();
+          showBanner("WAVE " + state.wave + " CLEARED", "+" + bonus + " BONUS · +" + diff().repair + " REPAIRS · AMMO DROP INBOUND", 3.4);
           tone(523, 523, 0.18, 0.2, "triangle");
           setTimeout(function(){ tone(784, 784, 0.3, 0.2, "triangle"); }, 180);
           updateHUD();
@@ -2036,6 +2507,15 @@ function animate(now) {
           if (state.intermission <= 0) startWave(state.wave + 1);
         }
       }
+
+      /* parachute ammo resupply: on a timer, sooner if a weapon is dry */
+      if (state.drops.length === 0) {
+        state.dropTimer -= dt;
+        var anyDry = state.ammo.some(function (a) { return a.mag + a.reserve === 0; });
+        if (anyDry) state.dropTimer = Math.min(state.dropTimer, 2.5);
+        if (state.dropTimer <= 0) spawnAmmoDrop();
+      }
+      updateAmmoDrops(dt);
 
       /* firing */
       state.cooldown -= dt;
@@ -2099,7 +2579,7 @@ function animate(now) {
     }
     var vig = parseFloat(el.vignette.style.opacity || 0);
     if (vig > 0) el.vignette.style.opacity = Math.max(0, vig - dt * 1.8);
-    if (state.mode === "playing" && state.health <= 30) updateHUD();
+    if (state.mode === "playing" && state.health <= diff().maxHealth * 0.3) updateHUD();
 
     radarTimer -= dt;
     if (radarTimer <= 0) { radarTimer = 0.08; drawRadar(); drawCompass(); }
@@ -2110,6 +2590,7 @@ function animate(now) {
     errBox.textContent = "Error: " + (err && err.message ? err.message : err);
   }
 }
+setDifficulty(state.difficulty, false);
 updateHUD();
 drawRadar(); drawCompass();
 requestAnimationFrame(animate);
