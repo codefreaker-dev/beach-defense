@@ -13,3 +13,7 @@ A playable browser bunker-defense game prototype. You are the fixed gunner in a 
 - Touch controls work on phones
 
 Original art and code; gameplay inspired by classic fixed-bunker defense shooters. Single self-contained `index.html` — no build step, hosted on GitHub Pages.
+
+## Asset credits
+
+- Soldier model (`assets/soldier.glb`): "SWAT" by [Quaternius](https://quaternius.com/), via [Poly Pizza](https://poly.pizza/m/Btfn3G5Xv4) — licensed [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
