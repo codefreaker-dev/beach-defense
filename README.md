@@ -19,3 +19,5 @@ Original art and code; gameplay inspired by classic fixed-bunker defense shooter
 - Soldier model (`assets/soldier.glb`): "SWAT" by [Quaternius](https://quaternius.com/), via [Poly Pizza](https://poly.pizza/m/Btfn3G5Xv4) — licensed [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 - Vehicle models (`assets/tank.glb`, `assets/apc.glb`, `assets/heli.glb`, `assets/jet.glb`): [Mint](https://mint.gg/free-3d-tank-models) CC0 1.0 library.
 - Gun models (`assets/rifle.glb`, `assets/grenade-launcher.glb`, `assets/rocket-launcher.glb`): Quaternius Ultimate Guns Pack via [Poly Pizza](https://poly.pizza), CC0 1.0.
+- Nature models (`assets/palm.glb`, `assets/rock.glb`, `assets/grass.glb`, `assets/crate.glb`): Quaternius via [Poly Pizza](https://poly.pizza), CC0 1.0.
+- Ground/rock PBR textures (`assets/tex/`): [Poly Haven](https://polyhaven.com) coast_sand_01 + aerial_rocks_02, CC0.

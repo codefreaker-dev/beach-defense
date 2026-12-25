@@ -202,7 +202,7 @@
 
 <div id="radarWrap" class="plate">
   <canvas id="radar" width="336" height="336"></canvas>
-  <div class="label">RADAR · 135M · CLICK/R = BIG</div>
+  <div class="label">RADAR · 135M · CLICK/WHEEL/R/+/- ZOOM</div>
   <div id="radarLegend">
     <span><i class="lg-inf"></i>INF</span>
     <span><i class="lg-arm"></i>ARM</span>
@@ -212,7 +212,7 @@
 </div>
 <canvas id="compass" width="300" height="26"></canvas>
 
-<div id="versionBadge" style="position:fixed;right:10px;bottom:8px;z-index:40;font:600 11px ui-monospace,Menlo,monospace;color:#e8e2cc;background:rgba(20,24,18,.55);padding:3px 8px;border-radius:6px;letter-spacing:.08em;pointer-events:none;">v1.7.1</div>
+<div id="versionBadge" style="position:fixed;right:10px;bottom:8px;z-index:40;font:600 11px ui-monospace,Menlo,monospace;color:#e8e2cc;background:rgba(20,24,18,.55);padding:3px 8px;border-radius:6px;letter-spacing:.08em;pointer-events:none;">v1.8.0</div>
 <div id="grade"></div>
 <div id="grain"></div>
 <div id="supplyAlert"><span class="dot"></span>AMMO DROP INBOUND — SHOOT THE CRATE TO COLLECT</div>
@@ -847,7 +847,7 @@ function buildEnvironment() {
   var islandTex = sandTex.clone();
   islandTex.needsUpdate = true;
   islandTex.repeat.set(30, 30);
-  var islandMat = new THREE.MeshStandardMaterial({
+  var islandMat = window.__islandMat = new THREE.MeshStandardMaterial({
     map: islandTex, vertexColors: true, roughness: 0.97, metalness: 0
   });
   if (sandTex.userData && sandTex.userData.normalMap) {
@@ -1033,7 +1033,7 @@ function buildEnvironment() {
   }
 
   /* rocks + grass tufts */
-  var rockMat = mat(0x7c7f7a, 0.95);
+  var rockMat = mat(0x7c7f7a, 0.95); window.__rockMat = rockMat;
   for (var r = 0; r < 16; r++) {
     var ra = srand() * Math.PI * 2, rr = 46 + srand() * 26;
     var rockR = 0.7 + srand() * 1.6;
@@ -1151,6 +1151,53 @@ function buildEnvironment() {
   }
 }
 buildEnvironment();
+/* v1.8 detail pass: Poly Haven CC0 PBR sand/rock + modeled nature props */
+(function () {
+  var tl = new THREE.TextureLoader();
+  function pbr(diff, nor, repeat, apply) {
+    tl.load(diff, function (map) {
+      map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(repeat, repeat);
+      map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+      tl.load(nor, function (nmap) {
+        nmap.wrapS = nmap.wrapT = THREE.RepeatWrapping; nmap.repeat.set(repeat, repeat); nmap.anisotropy = 8;
+        apply(map, nmap);
+      });
+    });
+  }
+  pbr("assets/tex/sand_diff.jpg", "assets/tex/sand_nor.jpg", 26, function (map, nmap) {
+    if (!window.__islandMat) return;
+    window.__islandMat.map = map; window.__islandMat.normalMap = nmap;
+    window.__islandMat.normalScale = new THREE.Vector2(0.7, 0.7);
+    window.__islandMat.needsUpdate = true;
+  });
+  pbr("assets/tex/rock_diff.jpg", "assets/tex/rock_nor.jpg", 2, function (map, nmap) {
+    if (!window.__rockMat) return;
+    window.__rockMat.map = map; window.__rockMat.normalMap = nmap;
+    window.__rockMat.color.set(0xffffff); window.__rockMat.needsUpdate = true;
+  });
+  if (!THREE.GLTFLoader) return;
+  var loader = new THREE.GLTFLoader();
+  function scatter(url, count, rMin, rMax, sMin, sMax, obstacleR, sink) {
+    loader.load(url, function (gltf) {
+      for (var i = 0; i < count; i++) {
+        var a = Math.random() * Math.PI * 2, r = rMin + Math.random() * (rMax - rMin);
+        var x = Math.cos(a) * r, z = Math.sin(a) * r;
+        var m = gltf.scene.clone(true);
+        var sc = sMin + Math.random() * (sMax - sMin);
+        m.scale.setScalar(sc);
+        m.rotation.y = Math.random() * Math.PI * 2;
+        m.position.set(x, terrainHeight(x, z) - (sink || 0), z);
+        m.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        scene.add(m);
+        if (obstacleR) obstacles.push({ x: x, z: z, r: obstacleR * sc });
+      }
+    });
+  }
+  scatter("assets/palm.glb", 14, 24, 62, 2.2, 3.4, 0.35, 0.1);
+  scatter("assets/rock.glb", 12, 30, 70, 0.8, 1.7, 0.85, 0.35);
+  scatter("assets/grass.glb", 90, 14, 55, 0.9, 1.8, 0, 0.03);
+  scatter("assets/crate.glb", 10, 12, 26, 1.1, 1.7, 0.62, 0);
+})();
 
 /* ============================ GUN VIEWMODEL ============================ */
 var gunGroup = new THREE.Group();
@@ -1242,11 +1289,24 @@ function buildGuns() {
   camera.add(muzzleLight);
 }
 buildGuns();
+var radarSizes = [168, 250, 350, 460], radarIdx = 0;
+function setRadarSize(i) {
+  radarIdx = Math.max(0, Math.min(radarSizes.length - 1, i));
+  var px = Math.min(radarSizes[radarIdx], Math.floor(Math.min(innerWidth, innerHeight) * 0.72));
+  var el = document.getElementById("radar");
+  el.style.width = px + "px"; el.style.height = px + "px";
+}
 document.getElementById("radarWrap").addEventListener("click", function () {
-  this.classList.toggle("big");
+  setRadarSize((radarIdx + 1) % radarSizes.length);
 });
+document.getElementById("radarWrap").addEventListener("wheel", function (ev) {
+  ev.preventDefault();
+  setRadarSize(radarIdx + (ev.deltaY < 0 ? 1 : -1));
+}, { passive: false });
 window.addEventListener("keydown", function (ev) {
-  if (ev.code === "KeyR") document.getElementById("radarWrap").classList.toggle("big");
+  if (ev.code === "KeyR") setRadarSize((radarIdx + 1) % radarSizes.length);
+  if (ev.code === "Equal" || ev.code === "NumpadAdd") setRadarSize(radarIdx + 1);
+  if (ev.code === "Minus" || ev.code === "NumpadSubtract") setRadarSize(radarIdx - 1);
 });
 /* Real modeled guns (Quaternius Ultimate Guns, CC0 via Poly Pizza) swap in
    over the procedural viewmodels once loaded. Models run along +X. */
