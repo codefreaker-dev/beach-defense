@@ -5,4 +5,4 @@ compatibility_date = "2026-12-25"
 [[d1_databases]]
 binding = "DB"
 database_name = "beach-defense-scores"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "eb3e9d05-ce74-4eb3-b21e-d0c3c9b98e29"
