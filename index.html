@@ -39,9 +39,17 @@
     font:700 12px/1 ui-monospace, Menlo, monospace; letter-spacing:.08em;
   }
   .iconBtn:active { background:rgba(255,179,64,.35); }
-  #radarWrap { position:fixed; top:10px; right:10px; z-index:5; padding:6px; text-align:center; pointer-events:none; }
-  #radar { display:block; width:112px; height:112px; }
-  #radarWrap .label { font-size:9px; letter-spacing:.22em; color:#c9c2a4; font-weight:700; margin-top:2px; }
+  #radarWrap { position:fixed; top:10px; right:10px; z-index:5; padding:8px; text-align:center; pointer-events:none;
+    background:rgba(6,16,12,.88); border:1px solid rgba(126,231,135,.55); box-shadow:0 6px 24px rgba(0,0,0,.55), inset 0 0 18px rgba(40,120,80,.18); }
+  #radar { display:block; width:168px; height:168px; border-radius:50%; }
+  #radarWrap .label { font-size:9.5px; letter-spacing:.24em; color:#b8f0c8; font-weight:800; margin-top:4px; }
+  #radarLegend { display:flex; justify-content:center; gap:7px; margin-top:3px; font:700 8.5px/1 ui-monospace, Menlo, monospace; letter-spacing:.04em; color:#d8dfd2; }
+  #radarLegend span { display:inline-flex; align-items:center; gap:3px; }
+  #radarLegend i { display:inline-block; width:6px; height:6px; }
+  #radarLegend .lg-inf { border-radius:50%; background:#f2ecd9; }
+  #radarLegend .lg-arm { background:#ff5a3c; }
+  #radarLegend .lg-air { width:0; height:0; border-left:3.5px solid transparent; border-right:3.5px solid transparent; border-bottom:6px solid #ffb340; background:none; }
+  #radarLegend .lg-ammo { background:#7ee787; transform:rotate(45deg); width:5px; height:5px; }
   #compass { position:fixed; top:72px; left:50%; transform:translateX(-50%); z-index:4; pointer-events:none; opacity:.92; }
   /* ---------- crosshair / feedback ---------- */
   #crosshair { position:fixed; left:50%; top:50%; width:46px; height:46px; transform:translate(-50%,-50%); z-index:4; pointer-events:none; }
@@ -136,14 +144,16 @@
   #errBox { position:fixed; left:10px; bottom:110px; z-index:20; max-width:90vw; padding:10px 12px; display:none;
     background:rgba(120,20,10,.92); color:#fff; font:12px/1.4 ui-monospace,Menlo,monospace; white-space:pre-wrap; }
   @media (max-width: 760px) {
-    #topbar { max-width:calc(100vw - 104px); gap:7px; padding:7px 8px; min-height:48px; }
+    #topbar { max-width:calc(100vw - 130px); gap:7px; padding:7px 8px; min-height:48px; }
     #healthWrap { flex:1 1 52px; min-width:44px; }
     .stat .value { font-size:16px; }
     .stat .label { font-size:8.5px; }
     #hostilesStat { display:none; }
     #topBtns { gap:4px; }
     .iconBtn { min-width:36px; min-height:42px; padding:5px 4px; font-size:9.5px; }
-    #radar { width:78px; height:78px; }
+    #radarWrap { padding:5px; }
+    #radar { width:104px; height:104px; }
+    #radarLegend { display:none; }
     #compass { display:none; }
     #hint { display:none; }
     #weapons { right:104px; gap:5px; }
@@ -190,8 +200,14 @@
 </div>
 
 <div id="radarWrap" class="plate">
-  <canvas id="radar" width="224" height="224"></canvas>
-  <div class="label">RADAR</div>
+  <canvas id="radar" width="336" height="336"></canvas>
+  <div class="label">RADAR · 135M</div>
+  <div id="radarLegend">
+    <span><i class="lg-inf"></i>INF</span>
+    <span><i class="lg-arm"></i>ARM</span>
+    <span><i class="lg-air"></i>AIR</span>
+    <span><i class="lg-ammo"></i>AMMO</span>
+  </div>
 </div>
 <canvas id="compass" width="300" height="26"></canvas>
 
@@ -407,6 +423,40 @@ camera.position.set(0, 4.7, 0);
 camera.rotation.order = "YXZ";
 scene.add(camera);
 
+/* P0: Image-Based Lighting (env reflections on metal, armor, glass) */
+var envRT = null;
+try {
+  if (THREE.PMREMGenerator && THREE.RoomEnvironment) {
+    var pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    var roomEnv = new THREE.RoomEnvironment();
+    envRT = pmrem.fromScene(roomEnv, 0.04);
+    scene.environment = envRT.texture;
+    if (typeof scene.environmentIntensity === "number") scene.environmentIntensity = 0.72;
+    roomEnv.dispose();
+    pmrem.dispose();
+  }
+} catch (e) { envRT = null; }
+window.addEventListener("pagehide", function () {
+  if (envRT) { envRT.dispose(); envRT = null; }
+});
+
+/* P0: WebGL post-processing (subtle bloom for tracers, fire, glints) */
+var composer = null, bloomPass = null;
+try {
+  if (THREE.EffectComposer && THREE.RenderPass && THREE.UnrealBloomPass && THREE.OutputPass) {
+    composer = new THREE.EffectComposer(renderer);
+    composer.setPixelRatio(renderer.getPixelRatio());
+    composer.addPass(new THREE.RenderPass(scene, camera));
+    bloomPass = new THREE.UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.28, 0.4, 0.95
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new THREE.OutputPass());
+  }
+} catch (e) { composer = null; bloomPass = null; }
+
 var hemi = new THREE.HemisphereLight(0xbfe3f2, 0x8a7a52, 0.95);
 scene.add(hemi);
 var sun = new THREE.DirectionalLight(0xfff2d8, 2.4);
@@ -471,11 +521,20 @@ function applyPaletteLerp(dt) {
 /* ============================ MATERIALS / HELPERS ============================ */
 function mat(color, rough, metal, map) {
   var m = new THREE.MeshStandardMaterial({ color: color, roughness: rough == null ? 0.85 : rough, metalness: metal || 0, map: map || null });
-  if (map) { m.bumpMap = map; m.bumpScale = (metal || 0) > 0.4 ? 0.012 : 0.045; }
+  if (map && map.userData && map.userData.normalMap) {
+    var ns = (metal || 0) > 0.4 ? 0.28 : 0.65;
+    m.normalMap = map.userData.normalMap;
+    m.normalScale = new THREE.Vector2(ns, ns);
+    if (map.userData.roughnessMap) m.roughnessMap = map.userData.roughnessMap;
+  }
   return m;
 }
 function box(w, h, d, material, x, y, z) {
-  var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  var minDim = Math.min(w, h, d);
+  var geo = (THREE.RoundedBoxGeometry && minDim >= 0.04)
+    ? new THREE.RoundedBoxGeometry(w, h, d, 2, Math.min(minDim * 0.12, 0.08))
+    : new THREE.BoxGeometry(w, h, d);
+  var m = new THREE.Mesh(geo, material);
   m.position.set(x || 0, y || 0, z || 0);
   m.castShadow = true; m.receiveShadow = true;
   return m;
@@ -512,14 +571,67 @@ sunSprite.position.copy(skyUniforms.sunDir.value).multiplyScalar(430);
 scene.add(sunSprite);
 
 /* ---- procedural surface textures (drawn, no external assets) ---- */
+function buildSurfaceMaps(srcCanvas, rx, ry, aniso) {
+  var s = srcCanvas.width;
+  var srcCtx = srcCanvas.getContext("2d");
+  var srcData = srcCtx.getImageData(0, 0, s, s).data;
+  var lum = new Float32Array(s * s);
+  for (var i = 0; i < s * s; i++) {
+    var k = i * 4;
+    lum[i] = (0.299 * srcData[k] + 0.587 * srcData[k + 1] + 0.114 * srcData[k + 2]) / 255;
+  }
+  var nCanvas = document.createElement("canvas"); nCanvas.width = nCanvas.height = s;
+  var nCtx = nCanvas.getContext("2d");
+  var nImg = nCtx.createImageData(s, s), nOut = nImg.data;
+  var rCanvas = document.createElement("canvas"); rCanvas.width = rCanvas.height = s;
+  var rCtx = rCanvas.getContext("2d");
+  var rImg = rCtx.createImageData(s, s), rOut = rImg.data;
+  var strength = 2.6;
+  for (var y = 0; y < s; y++) {
+    var ym = (y - 1 + s) % s, yp = (y + 1) % s;
+    for (var x = 0; x < s; x++) {
+      var xm = (x - 1 + s) % s, xp = (x + 1) % s;
+      /* Sobel height-to-normal (wrapped for seamless tiling) */
+      var tl = lum[ym * s + xm], tc = lum[ym * s + x], tr = lum[ym * s + xp];
+      var ml = lum[y  * s + xm],                       mr = lum[y  * s + xp];
+      var bl = lum[yp * s + xm], bc = lum[yp * s + x], br = lum[yp * s + xp];
+      var dx = (tr + 2 * mr + br) - (tl + 2 * ml + bl);
+      var dy = (bl + 2 * bc + br) - (tl + 2 * tc + tr);
+      var nx = -dx * strength, ny = -dy * strength, nz = 1.0;
+      var inv = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz);
+      var idx = (y * s + x) * 4;
+      nOut[idx]     = Math.round((nx * inv * 0.5 + 0.5) * 255);
+      nOut[idx + 1] = Math.round((ny * inv * 0.5 + 0.5) * 255);
+      nOut[idx + 2] = Math.round((nz * inv * 0.5 + 0.5) * 255);
+      nOut[idx + 3] = 255;
+      /* Subtle linear roughness variation: darker crevices slightly rougher */
+      var rv = Math.round(clamp(250 - lum[y * s + x] * 38, 195, 255));
+      rOut[idx] = rOut[idx + 1] = rOut[idx + 2] = rv;
+      rOut[idx + 3] = 255;
+    }
+  }
+  nCtx.putImageData(nImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
+  function finishLinear(canvas) {
+    var lt = new THREE.CanvasTexture(canvas);
+    lt.wrapS = lt.wrapT = THREE.RepeatWrapping;
+    lt.repeat.set(rx || 1, ry || 1);
+    lt.colorSpace = THREE.NoColorSpace;
+    lt.anisotropy = aniso;
+    return lt;
+  }
+  return { normalMap: finishLinear(nCanvas), roughnessMap: finishLinear(rCanvas) };
+}
 function makeTexture(size, painter, rx, ry) {
   var c = document.createElement("canvas"); c.width = c.height = size;
   painter(c.getContext("2d"), size);
+  var aniso = Math.min(16, renderer.capabilities.getMaxAnisotropy());
   var t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(rx || 1, ry || 1);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
+  t.anisotropy = aniso;
+  t.userData = buildSurfaceMaps(c, rx, ry, aniso);
   return t;
 }
 function speckle(g, size, colors, n, rMin, rMax) {
@@ -733,9 +845,21 @@ function buildEnvironment() {
   islandTex.needsUpdate = true;
   islandTex.repeat.set(30, 30);
   var islandMat = new THREE.MeshStandardMaterial({
-    map: islandTex, bumpMap: islandTex, bumpScale: 0.05,
-    vertexColors: true, roughness: 0.97, metalness: 0
+    map: islandTex, vertexColors: true, roughness: 0.97, metalness: 0
   });
+  if (sandTex.userData && sandTex.userData.normalMap) {
+    var islandNorm = sandTex.userData.normalMap.clone();
+    islandNorm.needsUpdate = true;
+    islandNorm.repeat.set(30, 30);
+    islandMat.normalMap = islandNorm;
+    islandMat.normalScale = new THREE.Vector2(0.55, 0.55);
+  }
+  if (sandTex.userData && sandTex.userData.roughnessMap) {
+    var islandRough = sandTex.userData.roughnessMap.clone();
+    islandRough.needsUpdate = true;
+    islandRough.repeat.set(30, 30);
+    islandMat.roughnessMap = islandRough;
+  }
   var island = new THREE.Mesh(islandGeo, islandMat);
   island.receiveShadow = true;
   scene.add(island);
@@ -1213,53 +1337,204 @@ function updateTracers(dt) {
 }
 
 /* ============================ ENEMY MODELS ============================ */
+var _infAssets = null;
+function getInfantryAssets() {
+  if (_infAssets) return _infAssets;
+  /* Organic torso lathe: tapered waist -> muscular ribcage -> rounded shoulders */
+  var torsoPts = [
+    new THREE.Vector2(0.00, 0.00), new THREE.Vector2(0.19, 0.02),
+    new THREE.Vector2(0.18, 0.14), new THREE.Vector2(0.22, 0.34),
+    new THREE.Vector2(0.25, 0.52), new THREE.Vector2(0.21, 0.62),
+    new THREE.Vector2(0.10, 0.67), new THREE.Vector2(0.00, 0.67)
+  ];
+  var torsoGeo = new THREE.LatheGeometry(torsoPts, 14);
+  torsoGeo.scale(1.18, 1.0, 0.72);
+  torsoGeo.computeVertexNormals();
+  /* Ballistic helmet lathe: flared nape/ears, curved dome, subtle brow brim */
+  var helmPts = [
+    new THREE.Vector2(0.27, 0.00), new THREE.Vector2(0.255, 0.05),
+    new THREE.Vector2(0.24, 0.13), new THREE.Vector2(0.19, 0.21),
+    new THREE.Vector2(0.10, 0.265), new THREE.Vector2(0.00, 0.28)
+  ];
+  var helmGeo = new THREE.LatheGeometry(helmPts, 18);
+  helmGeo.scale(1.0, 1.0, 1.12);
+  helmGeo.computeVertexNormals();
+  /* Articulated capsule limb segments (verified present in bundled Three.js r186) */
+  var thighGeo = new THREE.CapsuleGeometry(0.105, 0.27, 6, 10);
+  thighGeo.translate(0, -0.22, 0);
+  var shinGeo = new THREE.CapsuleGeometry(0.085, 0.28, 6, 10);
+  shinGeo.translate(0, -0.21, 0);
+  var upperArmGeo = new THREE.CapsuleGeometry(0.072, 0.20, 5, 8);
+  upperArmGeo.translate(0, -0.15, 0);
+  var forearmGeo = new THREE.CapsuleGeometry(0.058, 0.20, 5, 8);
+  forearmGeo.translate(0, -0.15, 0);
+  _infAssets = {
+    torsoGeo: torsoGeo, helmGeo: helmGeo,
+    thighGeo: thighGeo, shinGeo: shinGeo,
+    upperArmGeo: upperArmGeo, forearmGeo: forearmGeo,
+    rigOlive: mat(0x3f4a36, 0.94, 0),
+    rigTan: mat(0x6e6248, 0.94, 0),
+    gearDark: mat(0x2c2b25, 0.9, 0.05),
+    bootMat: mat(0x2a241e, 0.84, 0.06),
+    gunMetal: mat(0x2a2d2e, 0.42, 0.65),
+    gunGrip: mat(0x352f27, 0.85, 0.05),
+    gloveMat: mat(0x34382c, 0.92, 0),
+    helmetCover: mat(0xffffff, 0.84, 0, camoTex),
+    visorMat: new THREE.MeshPhysicalMaterial({ color: 0x101c24, roughness: 0.14, metalness: 0.25, clearcoat: 0.65 }),
+    skinTone: [mat(0xc99978, 0.82, 0), mat(0xa87654, 0.82, 0), mat(0xd4a988, 0.82, 0)]
+  };
+  return _infAssets;
+}
 function buildInfantry(para) {
+  var A = getInfantryAssets();
   var g = new THREE.Group();
-  var uniform = mat(choice([0xffffff, 0xe2e6d2, 0xcfd4ba]), 0.95, 0, camoTex);
-  var skin = mat(0xc89878, 0.8);
-  var torso = box(0.62, 0.85, 0.36, uniform, 0, 1.25, 0); g.add(torso);
-  g.add(box(0.56, 0.6, 0.14, mat(0x3e4634, 0.95), 0, 1.32, 0.24));
-  [-0.17, 0, 0.17].forEach(function (px) { g.add(box(0.14, 0.2, 0.1, mat(0x55604e, 0.95), px, 1.12, 0.34)); });
-  g.add(box(0.64, 0.14, 0.4, mat(0x33302a, 0.9), 0, 0.86, 0));
-  g.add(box(0.5, 0.55, 0.2, mat(0x3e4634, 0.95), 0, 1.3, -0.3)); /* pack */
-  g.add(sph(0.27, skin, 0, 1.95, 0));
-  var goggles = box(0.44, 0.13, 0.1, new THREE.MeshPhysicalMaterial({ color: 0x14242c, roughness: 0.15, metalness: 0.3 }), 0, 1.99, 0.23);
-  g.add(goggles);
-  g.add(box(0.3, 0.18, 0.06, mat(0x46523a, 0.95), 0, 1.78, 0.24)); /* face wrap */
-  var helmet = sph(0.33, mat(0xffffff, 0.75, 0.1, camoTex), 0, 2.04, 0);
-  helmet.scale.y = 0.62; g.add(helmet);
-  g.add(cyl(0.37, 0.39, 0.07, mat(0x46523a, 0.8), 0, 1.96, 0, 14));
-  var legL = box(0.24, 0.85, 0.28, uniform, -0.18, 0.45, 0);
-  var legR = box(0.24, 0.85, 0.28, uniform, 0.18, 0.45, 0);
-  legL.geometry.translate(0, -0.4, 0); legL.position.y = 0.85;
-  legR.geometry = legL.geometry; legR.position.y = 0.85;
-  [legL, legR].forEach(function (leg) {
-    var boot = box(0.26, 0.16, 0.46, mat(0x2e2a24, 0.9), 0, -0.8, 0.09);
-    leg.add(boot);
+  var uniform = mat(choice([0xf4f4ec, 0xdce0ca, 0xc8ceb4]), 0.94, 0, camoTex);
+  var skin = choice(A.skinTone);
+
+  /* Pelvis / hips & tactical belt */
+  var pelvis = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.14, 6, 10), uniform);
+  pelvis.rotation.z = Math.PI / 2; pelvis.scale.set(0.85, 1.0, 0.78);
+  pelvis.position.set(0, 0.92, 0); pelvis.castShadow = true; pelvis.receiveShadow = true;
+  g.add(pelvis);
+  var belt = cyl(0.23, 0.235, 0.085, A.gearDark, 0, 0.97, 0, 14);
+  belt.scale.z = 0.78; g.add(belt);
+  g.add(box(0.08, 0.07, 0.04, A.gunMetal, 0, 0.97, 0.18));
+  g.add(box(0.11, 0.13, 0.08, A.rigTan, -0.23, 0.92, 0.04)); /* side pouch */
+
+  /* Upper body pivot at waist for breathing & stride counter-twist */
+  var upperBody = new THREE.Group();
+  upperBody.position.set(0, 0.96, 0);
+  g.add(upperBody);
+
+  var torso = new THREE.Mesh(A.torsoGeo, uniform);
+  torso.castShadow = true; torso.receiveShadow = true;
+  upperBody.add(torso);
+
+  /* Plate carrier vest, shoulder straps, mag pouches & rucksack */
+  upperBody.add(box(0.42, 0.44, 0.10, A.rigOlive, 0, 0.34, 0.16));
+  upperBody.add(box(0.40, 0.42, 0.08, A.rigOlive, 0, 0.34, -0.15));
+  [-0.14, 0.14].forEach(function (sx) {
+    upperBody.add(box(0.09, 0.07, 0.32, A.rigOlive, sx, 0.58, 0.0));
   });
-  g.add(legL); g.add(legR);
-  var armGeo = new THREE.BoxGeometry(0.18, 0.72, 0.2); armGeo.translate(0, -0.32, 0);
-  var armL = new THREE.Mesh(armGeo, uniform);
-  armL.position.set(-0.42, 1.58, 0.05); armL.rotation.x = -0.95; armL.castShadow = true; g.add(armL);
-  var armR = new THREE.Mesh(armGeo, uniform);
-  armR.position.set(0.42, 1.58, 0.05); armR.rotation.x = -0.95; armR.castShadow = true; g.add(armR);
-  g.userData.armL = armL; g.userData.armR = armR;
-  var rifle = box(0.09, 0.14, 1.05, mat(0x2e2a24, 0.6, 0.4), 0.22, 1.42, 0.55);
-  g.add(rifle);
-  g.userData.legL = legL; g.userData.legR = legR; g.userData.torso = torso;
+  [-0.12, 0, 0.12].forEach(function (px) {
+    upperBody.add(box(0.10, 0.16, 0.08, A.rigTan, px, 0.21, 0.22));
+  });
+  upperBody.add(box(0.12, 0.10, 0.06, A.rigTan, 0.10, 0.44, 0.22)); /* admin pouch */
+  upperBody.add(cyl(0.008, 0.01, 0.32, A.gearDark, -0.18, 0.66, -0.14, 6)); /* radio whip */
+  upperBody.add(box(0.36, 0.44, 0.18, A.rigOlive, 0, 0.33, -0.25)); /* pack */
+  var roll = cyl(0.065, 0.065, 0.34, A.rigTan, 0, 0.10, -0.27, 10);
+  roll.rotation.z = Math.PI / 2; upperBody.add(roll);
+
+  /* Neck & articulated head */
+  var headGroup = new THREE.Group();
+  headGroup.position.set(0, 0.66, 0.01);
+  upperBody.add(headGroup);
+  headGroup.add(cyl(0.078, 0.092, 0.14, skin, 0, 0.04, 0, 10));
+  /* Neck gaiter / cloth wrap */
+  var gaiter = cyl(0.125, 0.14, 0.12, A.rigOlive, 0, 0.08, 0.02, 12);
+  gaiter.scale.z = 1.05; headGroup.add(gaiter);
+  var skull = sph(0.165, skin, 0, 0.21, 0.01);
+  skull.scale.set(0.92, 1.08, 1.02); headGroup.add(skull);
+  /* Sculpted ballistic helmet + brow mount + goggles + chinstrap */
+  var helmet = new THREE.Mesh(A.helmGeo, A.helmetCover);
+  helmet.position.set(0, 0.17, -0.01); helmet.castShadow = true; headGroup.add(helmet);
+  var hBand = new THREE.Mesh(new THREE.TorusGeometry(0.242, 0.015, 6, 18), A.rigTan);
+  hBand.rotation.x = Math.PI / 2; hBand.position.set(0, 0.25, -0.01); hBand.scale.y = 1.12;
+  headGroup.add(hBand);
+  headGroup.add(box(0.07, 0.06, 0.05, A.gearDark, 0, 0.29, 0.25)); /* NVG bracket */
+  var goggleFrame = box(0.27, 0.085, 0.07, A.gearDark, 0, 0.23, 0.15);
+  headGroup.add(goggleFrame);
+  headGroup.add(box(0.24, 0.062, 0.04, A.visorMat, 0, 0.23, 0.175));
+  var strap = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.011, 5, 14, Math.PI), A.gearDark);
+  strap.rotation.z = Math.PI; strap.position.set(0, 0.17, 0.03);
+  headGroup.add(strap);
+
+  /* Articulated Legs: Hip -> Thigh -> Knee -> Shin -> Combat Boot */
+  function makeLeg(sideX) {
+    var hip = new THREE.Group();
+    hip.position.set(sideX, 0.90, 0);
+    var thigh = new THREE.Mesh(A.thighGeo, uniform);
+    thigh.castShadow = true; thigh.receiveShadow = true; hip.add(thigh);
+    if (sideX > 0) hip.add(box(0.08, 0.16, 0.12, A.gearDark, 0.10, -0.20, 0.02)); /* thigh holster */
+    var knee = new THREE.Group();
+    knee.position.set(0, -0.44, 0);
+    hip.add(knee);
+    knee.add(box(0.12, 0.11, 0.06, A.gearDark, 0, 0.0, 0.085)); /* knee pad */
+    var shin = new THREE.Mesh(A.shinGeo, uniform);
+    shin.castShadow = true; shin.receiveShadow = true; knee.add(shin);
+    var bootCollar = cyl(0.082, 0.09, 0.13, A.bootMat, 0, -0.37, 0.01, 10);
+    knee.add(bootCollar);
+    knee.add(box(0.145, 0.10, 0.30, A.bootMat, 0, -0.42, 0.085));
+    return { hip: hip, knee: knee };
+  }
+  var legLObj = makeLeg(-0.135);
+  var legRObj = makeLeg(0.135);
+  g.add(legLObj.hip); g.add(legRObj.hip);
+
+  /* Rounded shoulder deltoid caps + Articulated Arms (Upper -> Elbow -> Forearm -> Glove) */
+  function makeArm(sideX) {
+    var shoulder = new THREE.Group();
+    shoulder.position.set(sideX, 0.54, 0.02);
+    var cap = sph(0.095, uniform, 0, 0, 0);
+    shoulder.add(cap);
+    var uArm = new THREE.Mesh(A.upperArmGeo, uniform);
+    uArm.castShadow = true; shoulder.add(uArm);
+    var elbow = new THREE.Group();
+    elbow.position.set(0, -0.30, 0);
+    shoulder.add(elbow);
+    var fArm = new THREE.Mesh(A.forearmGeo, uniform);
+    fArm.castShadow = true; elbow.add(fArm);
+    var hand = sph(0.055, A.gloveMat, 0, -0.27, 0.01);
+    hand.scale.set(0.95, 1.15, 0.8); elbow.add(hand);
+    return { shoulder: shoulder, elbow: elbow };
+  }
+  var armLObj = makeArm(-0.295);
+  var armRObj = makeArm(0.295);
+  /* Natural combat rifle-carry pose */
+  armLObj.shoulder.rotation.set(-0.78, 0.38, -0.18);
+  armLObj.elbow.rotation.set(-0.92, 0.0, 0.0);
+  armRObj.shoulder.rotation.set(-0.68, -0.22, 0.14);
+  armRObj.elbow.rotation.set(-1.12, 0.0, 0.0);
+  upperBody.add(armLObj.shoulder); upperBody.add(armRObj.shoulder);
+
+  /* Detailed assault rifle held across upper body */
+  var rifle = new THREE.Group();
+  rifle.position.set(0.14, 0.34, 0.28);
+  rifle.rotation.set(0.08, -0.12, 0.0);
+  rifle.add(box(0.055, 0.10, 0.24, A.gunGrip, 0, -0.01, -0.22)); /* buttstock */
+  rifle.add(box(0.06, 0.10, 0.34, A.gunMetal, 0, 0.01, 0.04));   /* receiver */
+  rifle.add(box(0.055, 0.075, 0.26, A.gunGrip, 0, 0.005, 0.32)); /* handguard */
+  var barrel = cyl(0.016, 0.02, 0.34, A.gunMetal, 0, 0.018, 0.56, 8);
+  barrel.rotation.x = Math.PI / 2; rifle.add(barrel);
+  var mag = box(0.04, 0.16, 0.07, A.gunMetal, 0, -0.09, 0.10);
+  mag.rotation.x = 0.22; rifle.add(mag);
+  rifle.add(box(0.04, 0.05, 0.12, A.gearDark, 0, 0.08, 0.04));   /* red-dot optic */
+  upperBody.add(rifle);
+
+  g.userData.legL = legLObj.hip; g.userData.legR = legRObj.hip;
+  g.userData.kneeL = legLObj.knee; g.userData.kneeR = legRObj.knee;
+  g.userData.armL = armLObj.shoulder; g.userData.armR = armRObj.shoulder;
+  g.userData.elbowL = armLObj.elbow; g.userData.elbowR = armRObj.elbow;
+  g.userData.upperBody = upperBody;
+  g.userData.head = headGroup;
+  g.userData.rifle = rifle;
+  g.userData.torso = torso;
+
   if (para) {
     var chute = new THREE.Group();
-    var canopy = new THREE.Mesh(new THREE.SphereGeometry(2.3, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2.4),
-      new THREE.MeshStandardMaterial({ color: 0xd8d2c0, roughness: 0.9, side: THREE.DoubleSide }));
+    var canopy = new THREE.Mesh(new THREE.SphereGeometry(2.3, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2.4),
+      new THREE.MeshStandardMaterial({ color: 0xd8d2c0, roughness: 0.92, side: THREE.DoubleSide }));
     canopy.position.y = 5.2; canopy.scale.y = 0.55;
     chute.add(canopy);
     var lineMat = new THREE.LineBasicMaterial({ color: 0x333333 });
-    [[-1.9, 0], [1.9, 0], [0, -1.9], [0, 1.9]].forEach(function (p) {
-      var geo = new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(p[0], 5.0, p[1]), new THREE.Vector3(0, 1.9, 0)
+    for (var li = 0; li < 6; li++) {
+      var la = (li / 6) * Math.PI * 2;
+      var lGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(Math.cos(la) * 2.0, 4.95, Math.sin(la) * 2.0),
+        new THREE.Vector3(Math.cos(la) * 0.22, 1.62, Math.sin(la) * 0.22)
       ]);
-      chute.add(new THREE.Line(geo, lineMat));
-    });
+      chute.add(new THREE.Line(lGeo, lineMat));
+    }
     chute.name = "chute";
     g.add(chute);
     g.userData.chute = chute;
@@ -1681,53 +1956,141 @@ function scorePopup(text) {
 var radarCtx = document.getElementById("radar").getContext("2d");
 var compassCtx = document.getElementById("compass").getContext("2d");
 function drawRadar() {
-  var g = radarCtx, S = 224, C = S / 2, R = C - 8;
+  var g = radarCtx, S = 336, C = S / 2, R = C - 12;
   g.clearRect(0, 0, S, S);
+  /* deep scope backing with subtle radial vignette */
+  var bg = g.createRadialGradient(C, C, R * 0.08, C, C, R);
+  bg.addColorStop(0, "rgba(18,52,38,0.95)");
+  bg.addColorStop(0.75, "rgba(8,26,20,0.95)");
+  bg.addColorStop(1, "rgba(4,14,10,0.98)");
   g.beginPath(); g.arc(C, C, R, 0, 6.29);
-  g.fillStyle = "rgba(8,26,20,0.88)"; g.fill();
-  g.strokeStyle = "rgba(140,220,170,0.55)"; g.lineWidth = 2; g.stroke();
-  [0.38, 0.68].forEach(function (f) {
-    g.beginPath(); g.arc(C, C, R * f, 0, 6.29);
-    g.strokeStyle = "rgba(140,220,170,0.25)"; g.lineWidth = 1; g.stroke();
+  g.fillStyle = bg; g.fill();
+  g.strokeStyle = "rgba(126,231,135,0.78)"; g.lineWidth = 3; g.stroke();
+
+  /* crosshairs & range rings */
+  g.save();
+  g.strokeStyle = "rgba(140,225,175,0.22)"; g.lineWidth = 1.25;
+  g.beginPath(); g.moveTo(C - R, C); g.lineTo(C + R, C); g.moveTo(C, C - R); g.lineTo(C, C + R); g.stroke();
+  g.setLineDash([5, 5]);
+  [[0.333, "45m"], [0.667, "90m"]].forEach(function (ring) {
+    g.beginPath(); g.arc(C, C, R * ring[0], 0, 6.29);
+    g.strokeStyle = "rgba(140,225,175,0.34)"; g.lineWidth = 1.5; g.stroke();
   });
-  g.beginPath(); g.moveTo(C - R, C); g.lineTo(C + R, C); g.moveTo(C, C - R); g.lineTo(C, C + R);
-  g.strokeStyle = "rgba(140,220,170,0.18)"; g.stroke();
-  /* sweep */
-  var sweep = (state.time * 1.4) % (Math.PI * 2);
-  var grad = g.createConicGradient ? null : null;
+  g.setLineDash([]);
+  g.font = "700 13px ui-monospace, Menlo, monospace";
+  g.fillStyle = "rgba(170,235,190,0.62)";
+  g.textAlign = "left";
+  g.fillText("45", C + 5, C - R * 0.333 + 14);
+  g.fillText("90", C + 5, C - R * 0.667 + 14);
+
+  /* outer degree ticks */
+  for (var deg = 0; deg < 360; deg += 15) {
+    var rad = deg * Math.PI / 180;
+    var major = deg % 90 === 0;
+    var rIn = major ? R - 11 : (deg % 45 === 0 ? R - 8 : R - 5);
+    g.beginPath();
+    g.moveTo(C + Math.cos(rad) * rIn, C + Math.sin(rad) * rIn);
+    g.lineTo(C + Math.cos(rad) * R, C + Math.sin(rad) * R);
+    g.strokeStyle = major ? "rgba(175,245,195,0.75)" : "rgba(140,225,175,0.32)";
+    g.lineWidth = major ? 2 : 1;
+    g.stroke();
+  }
+
+  /* phosphor sweep wedge + bright leading line */
+  var sweep = (state.time * 1.45) % (Math.PI * 2);
+  g.save();
+  g.beginPath(); g.arc(C, C, R - 2, 0, 6.29); g.clip();
   g.beginPath(); g.moveTo(C, C);
-  g.arc(C, C, R, sweep - 0.7, sweep); g.closePath();
-  g.fillStyle = "rgba(120,255,180,0.10)"; g.fill();
-  /* facing wedge (up = where you look) */
+  g.arc(C, C, R - 2, sweep - 0.85, sweep); g.closePath();
+  if (g.createConicGradient) {
+    var sg = g.createConicGradient(sweep - 0.85, C, C);
+    sg.addColorStop(0, "rgba(126,231,135,0)");
+    sg.addColorStop(0.135, "rgba(126,231,135,0.22)");
+    sg.addColorStop(0.145, "rgba(126,231,135,0)");
+    g.fillStyle = sg;
+  } else {
+    g.fillStyle = "rgba(126,231,135,0.14)";
+  }
+  g.fill();
   g.beginPath(); g.moveTo(C, C);
-  g.arc(C, C, R * 0.98, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5); g.closePath();
-  g.fillStyle = "rgba(255,217,138,0.13)"; g.fill();
+  g.lineTo(C + Math.cos(sweep) * R, C + Math.sin(sweep) * R);
+  g.strokeStyle = "rgba(165,255,180,0.72)"; g.lineWidth = 2; g.stroke();
+  g.restore();
+
+  /* player heading FOV cone (up = forward) */
   var fwd = new THREE.Vector3(); camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
   var right = new THREE.Vector3(-fwd.z, 0, fwd.x);
+  g.beginPath(); g.moveTo(C, C);
+  g.arc(C, C, R * 0.96, -Math.PI / 2 - 0.48, -Math.PI / 2 + 0.48); g.closePath();
+  g.fillStyle = "rgba(255,217,138,0.13)"; g.fill();
+  g.strokeStyle = "rgba(255,217,138,0.35)"; g.lineWidth = 1.4; g.stroke();
+
+  /* rotating cardinal compass labels (N/E/S/W) */
+  g.font = "800 15px ui-monospace, Menlo, monospace";
+  g.textAlign = "center"; g.textBaseline = "middle";
+  [[0, -1, "N", "#ffd98a"], [1, 0, "E", "#b8e6c5"], [0, 1, "S", "#b8e6c5"], [-1, 0, "W", "#b8e6c5"]].forEach(function (cd) {
+    var relX = cd[0] * right.x + cd[1] * right.z;
+    var relZ = cd[0] * fwd.x + cd[1] * fwd.z;
+    var lx = C + relX * (R - 21);
+    var ly = C - relZ * (R - 21);
+    g.fillStyle = cd[3];
+    g.fillText(cd[2], lx, ly);
+  });
+
+  /* enemy blips with distinct threat silhouettes */
+  var maxDist = 135;
   state.enemies.forEach(function (e) {
     var p = e.group.position;
     var relX = p.x * right.x + p.z * right.z;
     var relZ = p.x * fwd.x + p.z * fwd.z;
-    var x = C + clamp(relX / 135, -1, 1) * R;
-    var y = C - clamp(relZ / 135, -1, 1) * R;
-    g.beginPath(); g.arc(x, y, e.def.air ? 6 : 5, 0, 6.29);
-    g.fillStyle = e.def.armor ? "#ff5a3c" : (e.def.air ? "#ffb340" : "#f2ecd9");
-    g.fill();
+    var mag = Math.hypot(relX, relZ);
+    var clamped = mag > maxDist ? maxDist / mag : 1;
+    var x = C + (relX * clamped / maxDist) * (R - 10);
+    var y = C - (relZ * clamped / maxDist) * (R - 10);
+    if (e.def.air) {
+      g.save(); g.translate(x, y);
+      var ang = Math.atan2(C - y, C - x) + Math.PI / 2;
+      g.rotate(ang);
+      g.beginPath(); g.moveTo(0, -9); g.lineTo(-7, 7); g.lineTo(7, 7); g.closePath();
+      g.fillStyle = "#ffb340"; g.fill();
+      g.strokeStyle = "#1d1404"; g.lineWidth = 2; g.stroke();
+      g.restore();
+    } else if (e.def.armor) {
+      g.fillStyle = "#ff5a3c";
+      g.strokeStyle = "#1d0704"; g.lineWidth = 2;
+      g.fillRect(x - 6.5, y - 6.5, 13, 13);
+      g.strokeRect(x - 6.5, y - 6.5, 13, 13);
+    } else {
+      g.beginPath(); g.arc(x, y, 5.5, 0, 6.29);
+      g.fillStyle = "#f7f2e4"; g.fill();
+      g.strokeStyle = "#102016"; g.lineWidth = 2; g.stroke();
+    }
   });
+
+  /* pulsing parachute ammo drops */
+  var pulse = 1 + Math.sin(state.time * 5.2) * 0.18;
   state.drops.forEach(function (d) {
     var p = d.group.position;
     var relX = p.x * right.x + p.z * right.z;
     var relZ = p.x * fwd.x + p.z * fwd.z;
-    var x = C + clamp(relX / 135, -1, 1) * R;
-    var y = C - clamp(relZ / 135, -1, 1) * R;
-    g.save(); g.translate(x, y); g.rotate(Math.PI / 4);
-    g.fillStyle = "#7ee787"; g.fillRect(-5, -5, 10, 10);
-    g.strokeStyle = "#eaffea"; g.lineWidth = 1.5; g.strokeRect(-5, -5, 10, 10);
+    var mag = Math.hypot(relX, relZ);
+    var clamped = mag > maxDist ? maxDist / mag : 1;
+    var x = C + (relX * clamped / maxDist) * (R - 10);
+    var y = C - (relZ * clamped / maxDist) * (R - 10);
+    g.save(); g.translate(x, y); g.rotate(Math.PI / 4); g.scale(pulse, pulse);
+    g.fillStyle = "#7ee787"; g.fillRect(-6, -6, 12, 12);
+    g.strokeStyle = "#ffffff"; g.lineWidth = 2; g.strokeRect(-6, -6, 12, 12);
     g.restore();
   });
+
+  /* center player chevron */
+  g.save();
   g.beginPath();
-  g.moveTo(C, C - 9); g.lineTo(C - 6, C + 7); g.lineTo(C + 6, C + 7); g.closePath();
+  g.moveTo(C, C - 12); g.lineTo(C - 8, C + 9); g.lineTo(C, C + 4); g.lineTo(C + 8, C + 9); g.closePath();
   g.fillStyle = "#ffd98a"; g.fill();
+  g.strokeStyle = "#141004"; g.lineWidth = 2; g.stroke();
+  g.restore();
+  g.restore();
 }
 function drawCompass() {
   var g = compassCtx, W = 300, H = 26;
@@ -2080,12 +2443,42 @@ function updateEnemies(dt) {
         if (e.shotTimer <= 0) { e.shotTimer = e.def.shotEvery * rand(0.8, 1.3); enemyShoot(e); }
       }
       if (g.userData.legL) {
-        var swing = running ? Math.sin(e.phase) * 0.8 : 0;
-        g.userData.legL.rotation.x = swing;
-        g.userData.legR.rotation.x = -swing;
-        if (g.userData.armL) {
-          g.userData.armL.rotation.x = -0.95 + (running ? Math.sin(e.phase) * 0.38 : 0);
-          g.userData.armR.rotation.x = -0.95 - (running ? Math.sin(e.phase) * 0.38 : 0);
+        var u = g.userData;
+        if (running) {
+          var s = Math.sin(e.phase), c = Math.cos(e.phase);
+          u.legL.rotation.x = s * 0.62;
+          u.legR.rotation.x = -s * 0.62;
+          if (u.kneeL) u.kneeL.rotation.x = Math.max(0.08, -c * 0.78 + 0.22);
+          if (u.kneeR) u.kneeR.rotation.x = Math.max(0.08,  c * 0.78 + 0.22);
+          if (u.upperBody) {
+            u.upperBody.rotation.y = -s * 0.11;
+            u.upperBody.rotation.x = 0.08 + Math.abs(s) * 0.035;
+          }
+          if (u.head) {
+            u.head.rotation.x = -0.10;
+            u.head.rotation.y = s * 0.07;
+          }
+          if (u.armL) u.armL.rotation.x = -0.78 + s * 0.18;
+          if (u.armR) u.armR.rotation.x = -0.68 - s * 0.14;
+          if (u.rifle) u.rifle.rotation.x = 0.16 + Math.abs(s) * 0.06;
+        } else {
+          /* Staggered combat stance + subtle idle breathing & head scan */
+          var br = Math.sin(state.time * 2.2 + e.phase * 0.2);
+          u.legL.rotation.x = -0.12;
+          u.legR.rotation.x = 0.16;
+          if (u.kneeL) u.kneeL.rotation.x = 0.20;
+          if (u.kneeR) u.kneeR.rotation.x = 0.14;
+          if (u.upperBody) {
+            u.upperBody.rotation.y = Math.sin(state.time * 0.9 + e.phase * 0.15) * 0.05;
+            u.upperBody.rotation.x = 0.03 + br * 0.022;
+          }
+          if (u.head) {
+            u.head.rotation.x = -0.02 - br * 0.015;
+            u.head.rotation.y = Math.sin(state.time * 1.15 + e.phase * 0.25) * 0.14;
+          }
+          if (u.armL) u.armL.rotation.x = -0.82 + br * 0.02;
+          if (u.armR) u.armR.rotation.x = -0.72 + br * 0.02;
+          if (u.rifle) u.rifle.rotation.x = 0.03;
         }
       }
     } else if (e.type === "para" && !e.landed) {
@@ -2095,6 +2488,14 @@ function updateEnemies(dt) {
       g.lookAt(0, pos.y, 0);
       g.rotateZ(Math.sin(e.phase * 0.55) * 0.16); /* pendulum sway under canopy */
       g.rotateX(Math.cos(e.phase * 0.42) * 0.09);
+      if (g.userData.legL) {
+        g.userData.legL.rotation.x = -0.22 + Math.sin(e.phase * 0.7) * 0.06;
+        g.userData.legR.rotation.x = -0.08 - Math.sin(e.phase * 0.7) * 0.06;
+        if (g.userData.kneeL) g.userData.kneeL.rotation.x = 0.42;
+        if (g.userData.kneeR) g.userData.kneeR.rotation.x = 0.30;
+        if (g.userData.armL) g.userData.armL.rotation.x = -2.35;
+        if (g.userData.armR) g.userData.armR.rotation.x = -2.35;
+      }
       if (g.userData.chute && g.userData.chute.children[0]) {
         var breathe = 1 + Math.sin(e.phase * 0.8) * 0.045;
         g.userData.chute.children[0].scale.set(breathe, 0.55, breathe);
@@ -2419,6 +2820,11 @@ function resize() {
   camera.aspect = w / h;
   camera.fov = camera.aspect < 0.8 ? 80 : 68;
   camera.updateProjectionMatrix();
+  if (composer) {
+    composer.setPixelRatio(renderer.getPixelRatio());
+    composer.setSize(w, h);
+  }
+  if (bloomPass) bloomPass.resolution.set(w, h);
 }
 window.addEventListener("resize", resize);
 resize();
@@ -2584,7 +2990,7 @@ function animate(now) {
     radarTimer -= dt;
     if (radarTimer <= 0) { radarTimer = 0.08; drawRadar(); drawCompass(); }
 
-    renderer.render(scene, camera);
+    if (composer) composer.render(); else renderer.render(scene, camera);
   } catch (err) {
     errBox.style.display = "block";
     errBox.textContent = "Error: " + (err && err.message ? err.message : err);
