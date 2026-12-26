@@ -2,7 +2,7 @@
 
 A browser bunker-defense game. You are the fixed gunner in a concrete-block bunker with full 360° traverse; enemies advance from the land side in escalating waves — infantry, APCs, tanks, helicopters, jets and paratroopers. Shoot parachute ammo crates to resupply.
 
-**Play (production):** https://retroaigames.github.io/beach-defense/
+**Play (production):** https://beach-defense.pages.dev
 **Test build:** https://feature-leaderboard-d1-test.beach-defense-test.pages.dev
 
 Part of [retroaigames](https://github.com/retroaigames) — recreating classic games as browser-playable versions. Original art/code/assets; gameplay inspired by classic fixed-bunker defense shooters. No build step: single `index.html` + GLB/texture assets.
@@ -27,7 +27,7 @@ Scores are stored in Cloudflare D1 via a Cloudflare Worker API (`leaderboard/`) 
 
 ## Development workflow
 
-- `main` = production (GitHub Pages). Never push directly to `main` — branch, PR, review, merge.
+- `main` = production (Cloudflare Pages project `beach-defense`). Never push directly to `main` — branch, PR, review, merge.
 - Pushes to `feature/**` / `fix/**` branches auto-deploy a test build to Cloudflare Pages (`beach-defense-test`) via `.github/workflows/deploy-test.yml`; CI syntax-checks game + Worker on every PR/push.
 - Production release is manual: run `.github/workflows/release-prod.yml` and approve the `production` environment.
 - The on-screen version badge (bottom-right) identifies the running build.
