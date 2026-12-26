@@ -1205,16 +1205,21 @@ buildEnvironment();
       map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(repeat, repeat);
       map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
       tl.load(nor, function (nmap) {
-        nmap.wrapS = nmap.wrapT = THREE.RepeatWrapping; nmap.repeat.set(repeat, repeat); nmap.anisotropy = 8;
+        nmap.wrapS = nmap.wrapT = THREE.RepeatWrapping; nmap.repeat.set(repeat, repeat);
+        nmap.colorSpace = THREE.NoColorSpace; nmap.anisotropy = 8;
         apply(map, nmap);
       });
     });
   }
   pbr("assets/tex/sand_diff.jpg", "assets/tex/sand_nor.jpg", 26, function (map, nmap) {
-    if (!window.__islandMat) return;
-    window.__islandMat.map = map; window.__islandMat.normalMap = nmap;
-    window.__islandMat.normalScale = new THREE.Vector2(0.7, 0.7);
-    window.__islandMat.needsUpdate = true;
+    var im = window.__islandMat;
+    if (!im) return;
+    if (im.map && im.map !== map) im.map.dispose();
+    if (im.normalMap && im.normalMap !== nmap) im.normalMap.dispose();
+    if (im.roughnessMap) { im.roughnessMap.dispose(); im.roughnessMap = null; }
+    im.map = map; im.normalMap = nmap;
+    im.normalScale = new THREE.Vector2(0.7, 0.7);
+    im.needsUpdate = true;
   });
   pbr("assets/tex/rock_diff.jpg", "assets/tex/rock_nor.jpg", 2, function (map, nmap) {
     if (!window.__rockMat) return;
@@ -1384,7 +1389,7 @@ document.getElementById("radarWrap").addEventListener("wheel", function (ev) {
   setRadarSize(radarIdx + (ev.deltaY < 0 ? 1 : -1));
 }, { passive: false });
 window.addEventListener("keydown", function (ev) {
-  if (ev.code === "KeyR") setRadarSize((radarIdx + 1) % radarSizes.length);
+  if (ev.code === "KeyZ") setRadarSize((radarIdx + 1) % radarSizes.length);
   if (ev.code === "Equal" || ev.code === "NumpadAdd") setRadarSize(radarIdx + 1);
   if (ev.code === "Minus" || ev.code === "NumpadSubtract") setRadarSize(radarIdx - 1);
 });
@@ -2363,10 +2368,12 @@ function drawRadar() {
   g.strokeStyle = "rgba(165,255,180,0.72)"; g.lineWidth = 2; g.stroke();
   g.restore();
 
-  /* rear 90° blind wedge (270° field of fire) */
-  var fwd0 = new THREE.Vector3(); camera.getWorldDirection(fwd0); fwd0.y = 0; fwd0.normalize();
-  var right0 = new THREE.Vector3(-fwd0.z, 0, fwd0.x);
-  var rearAng = Math.atan2(-(fwd0.z), right0.z);
+  /* player heading basis (up = forward) */
+  var fwd = new THREE.Vector3(); camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
+  var right = new THREE.Vector3(-fwd.z, 0, fwd.x);
+
+  /* rear 90° blind wedge anchored behind player chevron in screen space */
+  var rearAng = Math.PI / 2;
   g.beginPath(); g.moveTo(C, C);
   g.arc(C, C, R - 2, rearAng - Math.PI / 4, rearAng + Math.PI / 4); g.closePath();
   g.fillStyle = "rgba(255,90,60,0.16)"; g.fill();
@@ -2376,8 +2383,6 @@ function drawRadar() {
   g.fillText("SEA", C + Math.cos(rearAng) * R * 0.62, C + Math.sin(rearAng) * R * 0.62);
 
   /* player heading FOV cone (up = forward) */
-  var fwd = new THREE.Vector3(); camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
-  var right = new THREE.Vector3(-fwd.z, 0, fwd.x);
   g.beginPath(); g.moveTo(C, C);
   g.arc(C, C, R * 0.96, -Math.PI / 2 - 0.48, -Math.PI / 2 + 0.48); g.closePath();
   g.fillStyle = "rgba(255,217,138,0.13)"; g.fill();
@@ -3067,18 +3072,23 @@ function exitGame() {
   if (state.mode !== "playing" && state.mode !== "paused") return;
   state.mode = "over"; state.trigger = false; state.mouseArmed = false;
   if (document.exitPointerLock) document.exitPointerLock();
+  updateSupplyAlert();
   el.finalScore.textContent = state.score.toLocaleString();
   el.finalWave.textContent = state.wave;
   el.finalKills.textContent = state.kills;
   el.finalAcc.textContent = state.shots ? Math.round(state.hits / state.shots * 100) + "%" : "–";
   el.finalMode.textContent = diff().short;
-  el.overLine.textContent = "You left the bunker on wave " + state.wave + ". Score submitted to the leaderboard.";
+  el.overLine.textContent = state.score > 0
+    ? "You left the bunker on wave " + state.wave + ". Submitting score…"
+    : "You left the bunker on wave " + state.wave + ".";
   el.overOverlay.classList.remove("hidden");
-  lbReset(); lbLoad(); if (state.score > 0) setTimeout(lbSubmitScore, 400);
+  lbReset(); lbLoad(); lbScheduleSubmit();
   updateAimPrompt();
 }
 function startGame() {
   initAudio();
+  if (lbSubmitTimer) { clearTimeout(lbSubmitTimer); lbSubmitTimer = null; }
+  lbPendingScore = null;
   var pn = document.getElementById("playerName");
   var nm = pn ? pn.value.trim() : "";
   if (nm) { try { localStorage.setItem("bd_name", nm); } catch (e) {} }
@@ -3117,19 +3127,46 @@ function gameOver() {
   updateSupplyAlert();
   el.overLine.textContent = "The bunker held through wave " + state.wave + " before being overrun.";
   setTimeout(function () { if (state.mode === "over") el.overOverlay.classList.remove("hidden"); }, 1100);
-  lbReset(); lbLoad(); if (state.score > 0) setTimeout(lbSubmitScore, 400);
+  lbReset(); lbLoad(); lbScheduleSubmit();
 }
 /* ===== Leaderboard (Cloudflare Worker + D1; browser holds no credentials) ===== */
 var LB_API = "https://beach-defense-leaderboard.beach-defense.workers.dev";
+function makeSessionId() {
+  var chars = "abcdefghijklmnopqrstuvwxyz0123456789", out = "";
+  if (window.crypto && crypto.getRandomValues) {
+    var buf = new Uint8Array(24); crypto.getRandomValues(buf);
+    for (var i = 0; i < buf.length; i++) out += chars[buf[i] % chars.length];
+  } else {
+    while (out.length < 24) out += Math.random().toString(36).slice(2);
+    out = out.slice(0, 24);
+  }
+  return out;
+}
 var LB_SESSION = (function () {
+  var re = /^[a-z0-9]{12,64}$/i;
   try {
     var id = sessionStorage.getItem("bd_session");
-    if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem("bd_session", id); }
+    if (!id || !re.test(id)) { id = makeSessionId(); sessionStorage.setItem("bd_session", id); }
     return id;
-  } catch (e) { return "nosession"; }
+  } catch (e) { return makeSessionId(); }
 })();
-var lbSubmitted = false;
+var lbSubmitted = false, lbSubmitTimer = null, lbPendingScore = null;
 function lbEl(id) { return document.getElementById(id); }
+function lbScheduleSubmit() {
+  if (lbSubmitTimer) { clearTimeout(lbSubmitTimer); lbSubmitTimer = null; }
+  if (state.score <= 0) { lbPendingScore = null; return; }
+  var nm = lbEl("lbName");
+  lbPendingScore = {
+    name: nm ? (nm.value || "").trim() : "",
+    score: state.score,
+    wave: state.wave,
+    mode: state.difficulty
+  };
+  lbSubmitTimer = setTimeout(function () {
+    lbSubmitTimer = null;
+    lbSubmitScore();
+  }, 400);
+}
 function lbReset() {
   lbSubmitted = false;
   var btn = lbEl("lbSubmit"); if (btn) { btn.disabled = false; btn.textContent = "SUBMIT SCORE"; }
@@ -3139,6 +3176,9 @@ function lbReset() {
   if (nm && pn && pn.value.trim()) nm.value = pn.value.trim();
   if (nm && !nm.value) { try { nm.value = localStorage.getItem("bd_name") || ""; } catch (e) {} }
 }
+document.addEventListener("click", function (ev) {
+  if (ev.target && ev.target.id === "errReloadBtn") location.reload();
+});
 window.addEventListener("error", function (e) {
   var o = document.getElementById("errOverlay"), m = document.getElementById("errMsg");
   if (o && m) { m.textContent = (e.message || "Unknown error") + " — please screenshot this with the version badge."; o.style.display = "block"; }
@@ -3150,37 +3190,72 @@ function lbFetch(url, opts) {
   return fetch(url, opts).then(function (r) { if (timer) clearTimeout(timer); return r; },
     function (err) { if (timer) clearTimeout(timer); throw err; });
 }
+function lbMsgItem(list, msg) {
+  list.textContent = "";
+  var li = document.createElement("li");
+  li.style.listStyle = "none"; li.style.opacity = "0.7";
+  li.textContent = msg;
+  list.appendChild(li);
+}
 function lbLoad() {
   var list = lbEl("lbList"); if (!list) return;
-  list.innerHTML = "<li style='list-style:none;opacity:.7;'>Loading…</li>";
+  lbMsgItem(list, "Loading…");
   lbFetch(LB_API + "/api/leaderboard?session=" + encodeURIComponent(LB_SESSION)).then(function (r) { return r.json(); }).then(function (d) {
     var scores = (d && d.scores) || [];
-    if (!scores.length) { list.innerHTML = "<li style='list-style:none;opacity:.7;'>No scores this session yet — be the first.</li>"; return; }
-    list.innerHTML = scores.map(function (row) {
-      var name = String(row.name).replace(/[<>&"]/g, "");
-      return "<li><b>" + name + "</b> — " + Number(row.score).toLocaleString() +
-        " <span style='opacity:.65;'>(wave " + row.wave + ", " + row.mode + ")</span></li>";
-    }).join("");
+    if (!scores.length) { lbMsgItem(list, "No scores this session yet — be the first."); return; }
+    list.textContent = "";
+    scores.forEach(function (row) {
+      var li = document.createElement("li");
+      var b = document.createElement("b");
+      b.textContent = String(row.name || "");
+      li.appendChild(b);
+      li.appendChild(document.createTextNode(" — " + Number(row.score || 0).toLocaleString() + " "));
+      var span = document.createElement("span");
+      span.style.opacity = "0.65";
+      span.textContent = "(wave " + String(row.wave || "") + ", " + String(row.mode || "") + ")";
+      li.appendChild(span);
+      list.appendChild(li);
+    });
   }).catch(function () {
-    list.innerHTML = "<li style='list-style:none;opacity:.7;'>Leaderboard unavailable.</li>";
+    lbMsgItem(list, "Leaderboard unavailable.");
   });
 }
 function lbSubmitScore() {
   if (lbSubmitted) return;
   var nm = lbEl("lbName"), st = lbEl("lbStatus"), btn = lbEl("lbSubmit");
-  var name = (nm.value || "").trim();
-  if (!name) { st.textContent = "Enter your name first."; nm.focus(); return; }
+  var snap = lbPendingScore || {
+    name: nm ? (nm.value || "").trim() : "",
+    score: state.score,
+    wave: state.wave,
+    mode: state.difficulty
+  };
+  var name = (snap.name || (nm ? (nm.value || "").trim() : "")).trim();
+  if (!name) {
+    if (st) st.textContent = "Enter your name first.";
+    if (nm) nm.focus();
+    return;
+  }
   try { localStorage.setItem("bd_name", name); } catch (e) {}
-  btn.disabled = true; st.textContent = "Submitting…";
+  if (btn) btn.disabled = true;
+  if (st) st.textContent = "Submitting…";
   lbFetch(LB_API + "/api/scores", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name: name, score: state.score, wave: state.wave, mode: state.difficulty, session: LB_SESSION })
+    body: JSON.stringify({ name: name, score: snap.score, wave: snap.wave, mode: snap.mode, session: LB_SESSION })
   }).then(function (r) {
     if (!r.ok) throw new Error("bad");
-    lbSubmitted = true; btn.textContent = "SUBMITTED ✓"; st.textContent = "Score saved.";
+    lbSubmitted = true; lbPendingScore = null;
+    if (btn) btn.textContent = "SUBMITTED ✓";
+    if (st) st.textContent = "Score saved.";
+    if (el.overLine && el.overLine.textContent.indexOf("Submitting score") >= 0) {
+      el.overLine.textContent = "You left the bunker on wave " + snap.wave + ". Score submitted to the leaderboard.";
+    }
     lbLoad();
   }).catch(function () {
-    btn.disabled = false; st.textContent = "Submit failed — try again.";
+    if (btn) btn.disabled = false;
+    if (st) st.textContent = "Submit failed — try again.";
+    if (el.overLine && el.overLine.textContent.indexOf("Submitting score") >= 0) {
+      el.overLine.textContent = "You left the bunker on wave " + snap.wave + ". Score submit failed — try again below.";
+    }
   });
 }
 (function () { var btn = lbEl("lbSubmit"); if (btn) btn.addEventListener("click", lbSubmitScore); })();
@@ -3223,7 +3298,7 @@ document.querySelectorAll(".modeBtn").forEach(function (btn) {
   btn.addEventListener("click", function () { initAudio(); setDifficulty(btn.getAttribute("data-mode"), false); tone(700, 900, 0.07, 0.1, "square"); });
 });
 if (el.modeBtn) el.modeBtn.addEventListener("click", function () { initAudio(); cycleDifficulty(); });
-document.getElementById("startBtn").addEventListener("click", function () {
+function requestStartGame() {
   var pn = document.getElementById("playerName");
   var saved = "";
   try { saved = localStorage.getItem("bd_name") || ""; } catch (e) {}
@@ -3233,7 +3308,8 @@ document.getElementById("startBtn").addEventListener("click", function () {
   }
   document.getElementById("nameReminder").style.display = "none";
   startGame();
-});
+}
+document.getElementById("startBtn").addEventListener("click", requestStartGame);
 document.getElementById("nameEnterBtn").addEventListener("click", function () {
   document.getElementById("nameReminder").style.display = "none";
   document.getElementById("playerName").focus();
@@ -3368,7 +3444,7 @@ window.addEventListener("keydown", function (ev) {
   state.keys[k] = true;
   if ([" ", "arrowup", "arrowdown", "arrowleft", "arrowright"].indexOf(k) >= 0) ev.preventDefault();
   initAudio();
-  if (state.mode === "menu" && (k === " " || k === "enter")) { startGame(); return; }
+  if (state.mode === "menu" && (k === " " || k === "enter")) { requestStartGame(); return; }
   if (state.mode === "over" && (k === " " || k === "enter")) { startGame(); return; }
   if (k >= "1" && k <= "4") selectWeapon(parseInt(k, 10) - 1);
   if (k === "q") selectWeapon((state.weapon + WEAPONS.length - 1) % WEAPONS.length);
@@ -3408,8 +3484,8 @@ function qualityTick(now) {
   _qFrames = 0; _qStart = now;
   if (fps >= 45 || _qLevel >= 3) return;
   _qLevel++;
-  if (_qLevel === 1) { renderer.setPixelRatio(1.25); composer.setPixelRatio(1.25); resize(); }
-  else if (_qLevel === 2) { renderer.setPixelRatio(1); composer.setPixelRatio(1); resize(); }
+  if (_qLevel === 1) { renderer.setPixelRatio(1.25); if (composer) composer.setPixelRatio(1.25); resize(); }
+  else if (_qLevel === 2) { renderer.setPixelRatio(1); if (composer) composer.setPixelRatio(1); resize(); }
   else if (_qLevel === 3) {
     if (typeof bloomPass !== "undefined" && bloomPass) bloomPass.enabled = false;
     renderer.shadowMap.enabled = false;
@@ -3555,8 +3631,7 @@ function animate(now) {
     gunGroup.position.z = -1.65 + state.recoil * 0.14 + state.adsBlend * 0.25;
     gunGroup.position.x = 0.52 * (1 - state.adsBlend * 0.82) - yawLag * 0.38 * (1 - state.adsBlend);
     gunGroup.position.y = -0.62 + state.adsBlend * 0.24 + state.recoil * 0.045 - pitchLag * 0.22 + Math.sin(state.time * 1.3) * 0.006 - reloadDip * 0.34;
-    gunGroup.rotation.x += reloadDip * 0.55;
-    gunGroup.rotation.x = state.recoil * 0.06 + pitchLag * 0.35;
+    gunGroup.rotation.x = state.recoil * 0.06 + pitchLag * 0.35 + reloadDip * 0.55;
     gunGroup.rotation.y = yawLag * 0.55;
     gunGroup.rotation.z = yawLag * 0.18;
     if (el.crosshair) {
@@ -3601,7 +3676,7 @@ requestAnimationFrame(animate);
 </script>
 <div id="errOverlay" style="display:none;position:fixed;inset:0;z-index:999;background:rgba(10,10,8,.92);color:#f2e6c4;font-family:monospace;padding:40px;text-align:center;">
   <h2>Something broke</h2><p id="errMsg" style="opacity:.85;"></p>
-  <button onclick="location.reload()" style="padding:12px 24px;border-radius:10px;border:0;background:#7ee787;font-weight:700;cursor:pointer;">RELOAD GAME</button>
+  <button id="errReloadBtn" style="padding:12px 24px;border-radius:10px;border:0;background:#7ee787;font-weight:700;cursor:pointer;">RELOAD GAME</button>
 </div>
 </body>
 </html>
