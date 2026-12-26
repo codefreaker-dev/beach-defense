@@ -197,6 +197,7 @@
     <button class="iconBtn" id="modeBtn" aria-label="Change difficulty mode">MOD</button>
     <button class="iconBtn" id="pauseBtn" aria-label="Pause game">❚❚</button>
     <button class="iconBtn" id="muteBtn" aria-label="Toggle sound">SOUND</button>
+    <button class="iconBtn" id="exitBtn" aria-label="Exit game">EXIT</button>
   </div>
 </div>
 
@@ -212,7 +213,7 @@
 </div>
 <canvas id="compass" width="300" height="26"></canvas>
 
-<div id="versionBadge" style="position:fixed;right:10px;bottom:8px;z-index:40;font:600 11px ui-monospace,Menlo,monospace;color:#e8e2cc;background:rgba(20,24,18,.55);padding:3px 8px;border-radius:6px;letter-spacing:.08em;pointer-events:none;">v2.2.0-test</div>
+<div id="versionBadge" style="position:fixed;right:10px;bottom:8px;z-index:40;font:600 11px ui-monospace,Menlo,monospace;color:#e8e2cc;background:rgba(20,24,18,.55);padding:3px 8px;border-radius:6px;letter-spacing:.08em;pointer-events:none;">v2.3.0-test</div>
 <div id="grade"></div>
 <div id="grain"></div>
 <div id="supplyAlert"><span class="dot"></span>AMMO DROP INBOUND — SHOOT THE CRATE TO COLLECT</div>
@@ -240,7 +241,7 @@
 
 <div class="overlay" id="startOverlay">
   <div class="panel plate">
-    <div class="kicker">FIXED BUNKER · 360° DEFENSE · PROTOTYPE</div>
+    <div class="kicker">FIXED BUNKER · 360° DEFENSE · ENEMIES FROM LAND SIDE</div>
     <h1>BEACH<br>DEFENSE</h1>
     <p>You are the gunner. Infantry, armor and aircraft are closing in from every direction — hold the bunker through as many waves as you can. Match the weapon to the target: cannon and missiles crack armor, the Vulcan shreds aircraft. Ammo arrives by parachute: shoot the falling crate to collect it fast, or let it land and your crew will haul it in.</p>
     <div class="modeLabel">GAME MODE</div>
@@ -257,6 +258,9 @@
       <span><b>A D / ← →</b> rotate</span>
       <span><b>W S / ↑ ↓</b> raise · lower</span>
       <span><b>R</b> reload · <b>SPACE</b> fire · <b>M</b> mode</span>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:center;margin:12px 0 4px;">
+      <input id="playerName" maxlength="24" placeholder="Your name (for leaderboard)" style="flex:1;max-width:300px;padding:11px 14px;border-radius:8px;border:1px solid #556;background:#101812;color:#e8f2e4;font-size:16px;text-align:center;">
     </div>
     <button class="bigBtn" id="startBtn">▶&nbsp; START DEFENSE</button>
   </div>
@@ -283,7 +287,7 @@
     <div id="lbBox" style="margin:14px auto 4px;max-width:420px;text-align:left;">
       <div class="modeLabel" style="text-align:center;">🏆 LEADERBOARD</div>
       <div style="display:flex;gap:8px;justify-content:center;margin:8px 0;">
-        <input id="lbName" maxlength="24" placeholder="Your name" style="flex:1;max-width:220px;padding:9px 12px;border-radius:8px;border:1px solid #556;background:#101812;color:#e8f2e4;font-size:15px;">
+        <input id="lbName" maxlength="24" placeholder="Your name" style="display:none;">
         <button id="lbSubmit" style="padding:9px 16px;border-radius:8px;border:0;background:#7ee787;color:#0a140c;font-weight:700;cursor:pointer;">SUBMIT SCORE</button>
       </div>
       <div id="lbStatus" style="text-align:center;font-size:13px;opacity:.85;min-height:18px;"></div>
@@ -2012,7 +2016,7 @@ function spawnEnemy(type) {
   var def = ENEMY_TYPES[type];
   var scale = 1 + (state.wave - 1) * 0.08;
   var group = BUILDERS[type]();
-  var angle = -Math.PI / 2 + (Math.random() * 2 - 1) * (Math.PI * 0.75); /* 270° sector */
+  var angle = Math.PI / 2 + (Math.random() * 2 - 1) * (Math.PI * 0.75); /* land-side sector */
   var e = {
     type: type, def: def, group: group,
     hp: def.hp * scale * diff().enemyHp, maxHp: def.hp * scale * diff().enemyHp,
@@ -2112,11 +2116,11 @@ function spawnAmmoDrop() {
   var fwdAngle = Math.atan2(-Math.sin(state.targetYaw), -Math.cos(state.targetYaw));
   var a = fwdAngle + rand(-1.05, 1.05);
   /* keep drops inside the 270° field of fire so they can always be shot */
-  var rel = a + Math.PI / 2;
+  var rel = a - Math.PI / 2;
   while (rel > Math.PI) rel -= Math.PI * 2;
   while (rel < -Math.PI) rel += Math.PI * 2;
   rel = clamp(rel, -Math.PI * 0.72, Math.PI * 0.72);
-  a = rel - Math.PI / 2;
+  a = rel + Math.PI / 2;
   var r = rand(19, 30);
   var x = Math.cos(a) * r, z = Math.sin(a) * r;
   group.position.set(x, rand(38, 46), z);
@@ -2339,7 +2343,7 @@ function drawRadar() {
   g.strokeStyle = "rgba(255,90,60,0.45)"; g.lineWidth = 1.5; g.stroke();
   g.fillStyle = "rgba(255,170,150,0.85)";
   g.font = "800 12px ui-monospace, Menlo, monospace"; g.textAlign = "center";
-  g.fillText("REAR", C + Math.cos(rearAng) * R * 0.62, C + Math.sin(rearAng) * R * 0.62);
+  g.fillText("SEA", C + Math.cos(rearAng) * R * 0.62, C + Math.sin(rearAng) * R * 0.62);
 
   /* player heading FOV cone (up = forward) */
   var fwd = new THREE.Vector3(); camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
@@ -3029,12 +3033,30 @@ function clearField() {
   state.drops = [];
   state.spawnQueue = [];
 }
+function exitGame() {
+  if (state.mode !== "playing" && state.mode !== "paused") return;
+  state.mode = "over"; state.trigger = false; state.mouseArmed = false;
+  if (document.exitPointerLock) document.exitPointerLock();
+  el.finalScore.textContent = state.score.toLocaleString();
+  el.finalWave.textContent = state.wave;
+  el.finalKills.textContent = state.kills;
+  el.finalAcc.textContent = state.shots ? Math.round(state.hits / state.shots * 100) + "%" : "–";
+  el.finalMode.textContent = diff().short;
+  el.overLine.textContent = "You left the bunker on wave " + state.wave + ". Score submitted to the leaderboard.";
+  el.overOverlay.classList.remove("hidden");
+  lbReset(); lbLoad(); if (state.score > 0) setTimeout(lbSubmitScore, 400);
+  updateAimPrompt();
+}
 function startGame() {
   initAudio();
+  var pn = document.getElementById("playerName");
+  var nm = pn ? pn.value.trim() : "";
+  if (nm) { try { localStorage.setItem("bd_name", nm); } catch (e) {} }
+  var lbn = document.getElementById("lbName"); if (lbn && nm) lbn.value = nm;
   clearField();
   state.mode = "playing";
   state.health = diff().maxHealth; state.score = 0; state.kills = 0; state.shots = 0; state.hits = 0;
-  state.yaw = state.targetYaw = 0.35; state.pitch = state.targetPitch = 0.02;
+  state.yaw = state.targetYaw = Math.PI + 0.35; state.pitch = state.targetPitch = 0.02;
   state.cooldown = 0; state.reloading = 0; state.trigger = false; state.mouseArmed = state.mouseLocked;
   state.intermission = 0; state.shake = 0;
   state.dropTimer = Math.round(diff().dropEvery * 0.55);
@@ -3064,7 +3086,7 @@ function gameOver() {
   updateSupplyAlert();
   el.overLine.textContent = "The bunker held through wave " + state.wave + " before being overrun.";
   setTimeout(function () { if (state.mode === "over") el.overOverlay.classList.remove("hidden"); }, 1100);
-  lbReset(); lbLoad();
+  lbReset(); lbLoad(); if (state.score > 0) setTimeout(lbSubmitScore, 400);
 }
 /* ===== Leaderboard (Cloudflare Worker + D1; browser holds no credentials) ===== */
 var LB_API = "https://beach-defense-leaderboard.beach-defense.workers.dev";
@@ -3075,6 +3097,8 @@ function lbReset() {
   var btn = lbEl("lbSubmit"); if (btn) { btn.disabled = false; btn.textContent = "SUBMIT SCORE"; }
   var st = lbEl("lbStatus"); if (st) st.textContent = "";
   var nm = lbEl("lbName");
+  var pn = document.getElementById("playerName");
+  if (nm && pn && pn.value.trim()) nm.value = pn.value.trim();
   if (nm && !nm.value) { try { nm.value = localStorage.getItem("bd_name") || ""; } catch (e) {} }
 }
 function lbLoad() {
@@ -3153,6 +3177,9 @@ if (el.modeBtn) el.modeBtn.addEventListener("click", function () { initAudio(); 
 document.getElementById("startBtn").addEventListener("click", startGame);
 document.getElementById("againBtn").addEventListener("click", startGame);
 el.pauseBtn.addEventListener("click", function () { initAudio(); togglePause(); });
+document.getElementById("exitBtn").addEventListener("click", exitGame);
+(function () { var pn = document.getElementById("playerName");
+  if (pn) { try { pn.value = localStorage.getItem("bd_name") || ""; } catch (e) {} } })();
 el.muteBtn.addEventListener("click", function () {
   state.muted = !state.muted;
   el.muteBtn.textContent = state.muted ? "MUTED" : "SOUND";
@@ -3413,7 +3440,7 @@ function animate(now) {
 
     /* camera + gun feel: turret has weight — it eases toward where you aim */
     var aimK = reducedMotion ? 1 : 1 - Math.exp(-dt * 15);
-    if (state.mode === "playing") state.targetYaw = clamp(state.targetYaw, -Math.PI * 0.75, Math.PI * 0.75);
+    /* 360° traverse enabled; enemies approach from the land side */
     state.yaw += (state.targetYaw - state.yaw) * aimK;
     state.pitch += (state.targetPitch - state.pitch) * aimK;
     var yawLag = clamp(state.targetYaw - state.yaw, -0.35, 0.35);
