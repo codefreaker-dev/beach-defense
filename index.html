@@ -213,7 +213,7 @@
 </div>
 <canvas id="compass" width="300" height="26"></canvas>
 
-<div id="versionBadge" style="position:fixed;right:10px;bottom:8px;z-index:40;font:600 11px ui-monospace,Menlo,monospace;color:#e8e2cc;background:rgba(20,24,18,.55);padding:3px 8px;border-radius:6px;letter-spacing:.08em;pointer-events:none;">v2.4.1-test</div>
+<div id="versionBadge" style="position:fixed;right:10px;bottom:8px;z-index:40;font:600 11px ui-monospace,Menlo,monospace;color:#e8e2cc;background:rgba(20,24,18,.55);padding:3px 8px;border-radius:6px;letter-spacing:.08em;pointer-events:none;">v2.4.2-test</div>
 <div id="grade"></div>
 <div id="grain"></div>
 <div id="supplyAlert"><span class="dot"></span>AMMO DROP INBOUND — SHOOT THE CRATE TO COLLECT</div>
@@ -945,15 +945,16 @@ function buildEnvironment() {
   apron.receiveShadow = apron.castShadow = true; scene.add(apron);
   var rim = new THREE.Mesh(new THREE.TorusGeometry(7.45, 0.16, 8, 48), mat(0x7e7b72, 0.9, 0, concreteTex));
   rim.rotation.x = Math.PI / 2; rim.position.y = 1.5; rim.castShadow = rim.receiveShadow = true; scene.add(rim);
-  var bagMat = mat(0x9a8a62, 0.98, 0, bagTex), bagMat2 = mat(0x87784f, 0.98, 0, bagTex);
+  var blockMat = mat(0x8f8c84, 0.95, 0, concreteTex), blockMat2 = mat(0x7e7b72, 0.95, 0, concreteTex);
   for (var layer = 0; layer < 3; layer++) {
-    var count = 22, radius = 7.0 - layer * 0.3;
+    var count = 24, radius = 7.0 - layer * 0.28;
     for (var b = 0; b < count; b++) {
-      var a = (b / count) * Math.PI * 2 + layer * 0.12;
-      var bag = sph(0.52, b % 2 ? bagMat : bagMat2, Math.cos(a) * radius, 1.62 + layer * 0.44, Math.sin(a) * radius);
-      bag.scale.set(1.45, 0.42, 0.78); bag.castShadow = bag.receiveShadow = true;
-      bag.rotation.y = -a;
-      scene.add(bag);
+      var a = (b / count) * Math.PI * 2 + layer * 0.13;
+      var block = box(1.55, 0.42, 0.72, b % 2 ? blockMat : blockMat2,
+        Math.cos(a) * radius, 1.72 + layer * 0.44, Math.sin(a) * radius);
+      block.rotation.y = -a + Math.PI / 2;
+      block.castShadow = block.receiveShadow = true;
+      scene.add(block);
     }
   }
   /* ammo crates + barrels near bunker */
@@ -1237,50 +1238,6 @@ buildEnvironment();
     scene.add(barrier);
     obstacles.push({ x: cx, z: cz, r: 1.7 });
   }
-  /* ===== proper concrete bunker (pillbox) + gun turret ===== */
-  var bunkerMat = mat(0x8f8c84, 0.95);
-  var bunkerDark = mat(0x74716a, 0.97);
-  var wall = new THREE.Mesh(new THREE.CylinderGeometry(6.8, 7.1, 2.4, 36, 1, true), bunkerMat);
-  wall.material = bunkerMat.clone(); wall.material.side = THREE.DoubleSide;
-  wall.position.y = 2.7; wall.castShadow = wall.receiveShadow = true; scene.add(wall);
-  var wallBase = cyl(7.15, 7.45, 0.55, bunkerDark, 0, 1.72, 0, 36);
-  wallBase.castShadow = wallBase.receiveShadow = true; scene.add(wallBase);
-  var slitTop = new THREE.Mesh(new THREE.TorusGeometry(6.8, 0.22, 8, 48), bunkerDark);
-  slitTop.rotation.x = Math.PI / 2; slitTop.position.y = 3.92; slitTop.castShadow = true; scene.add(slitTop);
-  for (var pil = 0; pil < 12; pil++) {
-    var pa2 = (pil / 12) * Math.PI * 2;
-    var pillar = box(0.85, 1.5, 0.7, bunkerMat, Math.cos(pa2) * 6.8, 4.62, Math.sin(pa2) * 6.8);
-    pillar.rotation.y = -pa2 + Math.PI / 2;
-    pillar.castShadow = pillar.receiveShadow = true; scene.add(pillar);
-  }
-  var roof = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.5, 0.55, 36), bunkerDark);
-  roof.position.y = 5.62; roof.castShadow = roof.receiveShadow = true; scene.add(roof);
-  var roofRim = new THREE.Mesh(new THREE.TorusGeometry(7.5, 0.18, 8, 48), bunkerMat);
-  roofRim.rotation.x = Math.PI / 2; roofRim.position.y = 5.9; roofRim.castShadow = true; scene.add(roofRim);
-  var hatch = cyl(1.15, 1.15, 0.28, mat(0x4c5548, 0.6, 0.4), 2.6, 6.02, 2.2, 20);
-  hatch.castShadow = true; scene.add(hatch);
-  /* rotating gun turret: pedestal + armored shield, follows aim */
-  var turretGroup = new THREE.Group();
-  var steel = mat(0x46523f, 0.55, 0.45), steelDark = mat(0x333d30, 0.6, 0.4);
-  var pedestal = cyl(0.55, 0.85, 2.6, steelDark, 0, 2.8, 0, 16);
-  pedestal.castShadow = true; turretGroup.add(pedestal);
-  var race = cyl(0.8, 0.8, 0.3, steel, 0, 3.55, 0, 20);
-  race.castShadow = true; turretGroup.add(race);
-  [-1, 1].forEach(function (side) {
-    var shieldHalf = box(1.15, 1.05, 0.14, steel, side * 0.92, 3.88, -2.25);
-    shieldHalf.rotation.x = -0.08; shieldHalf.rotation.y = -side * 0.18;
-    shieldHalf.castShadow = shieldHalf.receiveShadow = true; turretGroup.add(shieldHalf);
-  });
-  [-1, 1].forEach(function (side) {
-    var wing = box(0.14, 0.95, 1.4, steel, side * 1.55, 3.82, -1.55);
-    wing.rotation.y = side * 0.5; wing.castShadow = true; turretGroup.add(wing);
-    var brace = box(0.12, 0.12, 1.7, steelDark, side * 0.9, 3.45, -1.4);
-    brace.rotation.x = 0.5; turretGroup.add(brace);
-  });
-  var ammoBox = box(0.95, 0.55, 0.6, mat(0x5a663f, 0.7, 0.2), -1.15, 3.35, -0.6);
-  ammoBox.castShadow = true; turretGroup.add(ammoBox);
-  scene.add(turretGroup);
-  window.__turretGroup = turretGroup;
   loader.load("assets/seagull.glb", function (gltf) {
     [[9, 6], [-11, 9], [14, -8], [-8, -13], [20, 14]].forEach(function (pos) {
       var gull = gltf.scene.clone(true);
@@ -3496,7 +3453,6 @@ function animate(now) {
     var aimK = reducedMotion ? 1 : 1 - Math.exp(-dt * 15);
     /* 360° traverse enabled; enemies approach from the land side */
     state.yaw += (state.targetYaw - state.yaw) * aimK;
-    if (window.__turretGroup) window.__turretGroup.rotation.y = state.yaw;
     state.pitch += (state.targetPitch - state.pitch) * aimK;
     var yawLag = clamp(state.targetYaw - state.yaw, -0.35, 0.35);
     var pitchLag = clamp(state.targetPitch - state.pitch, -0.25, 0.25);
