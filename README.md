@@ -22,3 +22,5 @@ Original art and code; gameplay inspired by classic fixed-bunker defense shooter
 - Nature models (`assets/palm.glb`, `assets/rock.glb`, `assets/grass.glb`, `assets/crate.glb`): Quaternius via [Poly Pizza](https://poly.pizza), CC0 1.0.
 - Ground/rock PBR textures (`assets/tex/`): [Poly Haven](https://polyhaven.com) coast_sand_01 + aerial_rocks_02, CC0.
 - Seagull model (`assets/seagull.glb`): [Mint](https://mint.gg/free-3d-models/seagull) CC0 1.0 library.
+
+<!-- test deploy trigger 2026-12-26 -->
