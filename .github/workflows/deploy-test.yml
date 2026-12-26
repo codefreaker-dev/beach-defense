@@ -1,0 +1,20 @@
+name: Deploy TEST (Cloudflare Pages preview)
+# Test builds go to a Cloudflare Pages preview URL, never to production.
+# One-time setup (Kaumina): create Cloudflare Pages project "beach-defense-test",
+# add repo secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
+on:
+  push:
+    branches: ["feature/**", "fix/**"]
+  workflow_dispatch:
+jobs:
+  deploy-test:
+    runs-on: ubuntu-latest
+    environment: test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy to Cloudflare Pages (test)
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy . --project-name=beach-defense-test --branch=${{ github.ref_name }}

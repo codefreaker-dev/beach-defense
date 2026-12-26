@@ -1,0 +1,21 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main, "feature/**", "fix/**"]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Syntax-check game script
+        run: |
+          python3 - <<'PY'
+          import re
+          s = open('index.html').read()
+          scripts = re.findall(r'<script>(.*?)</script>', s, re.S)
+          open('/tmp/game.js', 'w').write(scripts[-1])
+          PY
+          node --check /tmp/game.js
+      - name: Syntax-check leaderboard worker
+        run: node --check leaderboard/worker/src/index.js
