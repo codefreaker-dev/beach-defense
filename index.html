@@ -213,7 +213,7 @@
 </div>
 <canvas id="compass" width="300" height="26"></canvas>
 
-<div id="versionBadge" style="position:fixed;right:10px;bottom:8px;z-index:40;font:600 11px ui-monospace,Menlo,monospace;color:#e8e2cc;background:rgba(20,24,18,.55);padding:3px 8px;border-radius:6px;letter-spacing:.08em;pointer-events:none;">v2.3.1-test</div>
+<div id="versionBadge" style="position:fixed;right:10px;bottom:8px;z-index:40;font:600 11px ui-monospace,Menlo,monospace;color:#e8e2cc;background:rgba(20,24,18,.55);padding:3px 8px;border-radius:6px;letter-spacing:.08em;pointer-events:none;">v2.4.0-test</div>
 <div id="grade"></div>
 <div id="grain"></div>
 <div id="supplyAlert"><span class="dot"></span>AMMO DROP INBOUND — SHOOT THE CRATE TO COLLECT</div>
@@ -1237,6 +1237,47 @@ buildEnvironment();
     scene.add(barrier);
     obstacles.push({ x: cx, z: cz, r: 1.7 });
   }
+  /* ===== proper concrete bunker (pillbox) + gun turret ===== */
+  var bunkerMat = mat(0x8f8c84, 0.95);
+  var bunkerDark = mat(0x74716a, 0.97);
+  var wall = new THREE.Mesh(new THREE.CylinderGeometry(6.8, 7.1, 2.4, 36, 1, true), bunkerMat);
+  wall.material = bunkerMat.clone(); wall.material.side = THREE.DoubleSide;
+  wall.position.y = 2.7; wall.castShadow = wall.receiveShadow = true; scene.add(wall);
+  var wallBase = cyl(7.15, 7.45, 0.55, bunkerDark, 0, 1.72, 0, 36);
+  wallBase.castShadow = wallBase.receiveShadow = true; scene.add(wallBase);
+  var slitTop = new THREE.Mesh(new THREE.TorusGeometry(6.8, 0.22, 8, 48), bunkerDark);
+  slitTop.rotation.x = Math.PI / 2; slitTop.position.y = 3.92; slitTop.castShadow = true; scene.add(slitTop);
+  for (var pil = 0; pil < 12; pil++) {
+    var pa2 = (pil / 12) * Math.PI * 2;
+    var pillar = box(0.85, 1.5, 0.7, bunkerMat, Math.cos(pa2) * 6.8, 4.62, Math.sin(pa2) * 6.8);
+    pillar.rotation.y = -pa2 + Math.PI / 2;
+    pillar.castShadow = pillar.receiveShadow = true; scene.add(pillar);
+  }
+  var roof = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.5, 0.55, 36), bunkerDark);
+  roof.position.y = 5.62; roof.castShadow = roof.receiveShadow = true; scene.add(roof);
+  var roofRim = new THREE.Mesh(new THREE.TorusGeometry(7.5, 0.18, 8, 48), bunkerMat);
+  roofRim.rotation.x = Math.PI / 2; roofRim.position.y = 5.9; roofRim.castShadow = true; scene.add(roofRim);
+  var hatch = cyl(1.15, 1.15, 0.28, mat(0x4c5548, 0.6, 0.4), 2.6, 6.02, 2.2, 20);
+  hatch.castShadow = true; scene.add(hatch);
+  /* rotating gun turret: pedestal + armored shield, follows aim */
+  var turretGroup = new THREE.Group();
+  var steel = mat(0x46523f, 0.55, 0.45), steelDark = mat(0x333d30, 0.6, 0.4);
+  var pedestal = cyl(0.55, 0.85, 2.6, steelDark, 0, 2.8, 0, 16);
+  pedestal.castShadow = true; turretGroup.add(pedestal);
+  var race = cyl(1.05, 1.05, 0.32, steel, 0, 4.18, 0, 20);
+  race.castShadow = true; turretGroup.add(race);
+  var shield = box(2.5, 1.35, 0.16, steel, 0, 4.55, -1.55);
+  shield.rotation.x = -0.1; shield.castShadow = shield.receiveShadow = true; turretGroup.add(shield);
+  [-1, 1].forEach(function (side) {
+    var wing = box(0.16, 1.2, 1.5, steel, side * 1.28, 4.5, -0.9);
+    wing.rotation.y = side * 0.5; wing.castShadow = true; turretGroup.add(wing);
+    var brace = box(0.12, 0.12, 1.7, steelDark, side * 0.8, 4.05, -0.75);
+    brace.rotation.x = 0.5; turretGroup.add(brace);
+  });
+  var ammoBox = box(0.95, 0.55, 0.6, mat(0x5a663f, 0.7, 0.2), -0.95, 3.95, -0.5);
+  ammoBox.castShadow = true; turretGroup.add(ammoBox);
+  scene.add(turretGroup);
+  window.__turretGroup = turretGroup;
   loader.load("assets/seagull.glb", function (gltf) {
     [[9, 6], [-11, 9], [14, -8], [-8, -13], [20, 14]].forEach(function (pos) {
       var gull = gltf.scene.clone(true);
@@ -3452,6 +3493,7 @@ function animate(now) {
     var aimK = reducedMotion ? 1 : 1 - Math.exp(-dt * 15);
     /* 360° traverse enabled; enemies approach from the land side */
     state.yaw += (state.targetYaw - state.yaw) * aimK;
+    if (window.__turretGroup) window.__turretGroup.rotation.y = state.yaw;
     state.pitch += (state.targetPitch - state.pitch) * aimK;
     var yawLag = clamp(state.targetYaw - state.yaw, -0.35, 0.35);
     var pitchLag = clamp(state.targetPitch - state.pitch, -0.25, 0.25);
