@@ -218,7 +218,7 @@
 </div>
 <canvas id="compass" width="300" height="26"></canvas>
 
-<div id="versionBadge" style="position:fixed;right:10px;bottom:8px;z-index:40;font:600 11px ui-monospace,Menlo,monospace;color:#e8e2cc;background:rgba(20,24,18,.55);padding:3px 8px;border-radius:6px;letter-spacing:.08em;pointer-events:none;">v2.8.0</div>
+<div id="versionBadge" style="position:fixed;right:10px;bottom:8px;z-index:40;font:600 11px ui-monospace,Menlo,monospace;color:#e8e2cc;background:rgba(20,24,18,.55);padding:3px 8px;border-radius:6px;letter-spacing:.08em;pointer-events:none;">v2.8.1</div>
 <div id="grade"></div>
 <div id="grain"></div>
 <div id="supplyAlert"><span class="dot"></span>AMMO DROP INBOUND — SHOOT THE CRATE TO COLLECT</div>
@@ -3477,6 +3477,7 @@ window.addEventListener("resize", resize);
 /* auto-quality: degrade pixel ratio / bloom / shadows if FPS stays low */
 var _qFrames = 0, _qStart = 0, _qLevel = 0;
 function qualityTick(now) {
+  if (document.hidden || state.mode !== "playing" || state.paused) { _qStart = now; _qFrames = 0; return; }
   if (!_qStart) { _qStart = now; return; }
   _qFrames++;
   if (now - _qStart < 4000) return;
@@ -3488,8 +3489,6 @@ function qualityTick(now) {
   else if (_qLevel === 2) { renderer.setPixelRatio(1); if (composer) composer.setPixelRatio(1); resize(); }
   else if (_qLevel === 3) {
     if (typeof bloomPass !== "undefined" && bloomPass) bloomPass.enabled = false;
-    renderer.shadowMap.enabled = false;
-    scene.traverse(function (o) { if (o.material) o.material.needsUpdate = true; });
   }
 }
 resize();
