@@ -213,7 +213,7 @@
 </div>
 <canvas id="compass" width="300" height="26"></canvas>
 
-<div id="versionBadge" style="position:fixed;right:10px;bottom:8px;z-index:40;font:600 11px ui-monospace,Menlo,monospace;color:#e8e2cc;background:rgba(20,24,18,.55);padding:3px 8px;border-radius:6px;letter-spacing:.08em;pointer-events:none;">v2.3.0-test</div>
+<div id="versionBadge" style="position:fixed;right:10px;bottom:8px;z-index:40;font:600 11px ui-monospace,Menlo,monospace;color:#e8e2cc;background:rgba(20,24,18,.55);padding:3px 8px;border-radius:6px;letter-spacing:.08em;pointer-events:none;">v2.3.1-test</div>
 <div id="grade"></div>
 <div id="grain"></div>
 <div id="supplyAlert"><span class="dot"></span>AMMO DROP INBOUND — SHOOT THE CRATE TO COLLECT</div>
@@ -293,7 +293,10 @@
       <div id="lbStatus" style="text-align:center;font-size:13px;opacity:.85;min-height:18px;"></div>
       <ol id="lbList" style="margin:8px 0 0;padding-left:26px;font-size:14px;line-height:1.55;"></ol>
     </div>
-    <button class="bigBtn" id="againBtn">↻&nbsp; DEFEND AGAIN</button>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+      <button class="bigBtn" id="againBtn">↻&nbsp; DEFEND AGAIN</button>
+      <button class="bigBtn" id="overExitBtn" style="background:#3a4540;color:#e8f2e4;">✕&nbsp; EXIT</button>
+    </div>
   </div>
 </div>
 
@@ -3178,6 +3181,13 @@ document.getElementById("startBtn").addEventListener("click", startGame);
 document.getElementById("againBtn").addEventListener("click", startGame);
 el.pauseBtn.addEventListener("click", function () { initAudio(); togglePause(); });
 document.getElementById("exitBtn").addEventListener("click", exitGame);
+document.getElementById("overExitBtn").addEventListener("click", function () {
+  el.overOverlay.classList.add("hidden");
+  el.startOverlay.classList.remove("hidden");
+  state.mode = "menu"; state.trigger = false;
+  if (document.exitPointerLock) document.exitPointerLock();
+  updateAimPrompt();
+});
 (function () { var pn = document.getElementById("playerName");
   if (pn) { try { pn.value = localStorage.getItem("bd_name") || ""; } catch (e) {} } })();
 el.muteBtn.addEventListener("click", function () {
