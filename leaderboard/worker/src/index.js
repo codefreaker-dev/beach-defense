@@ -27,9 +27,10 @@ export default {
     if (request.method === "OPTIONS") return cors(new Response(null, { status: 204 }), request);
 
     if (url.pathname === "/api/leaderboard" && request.method === "GET") {
+      const session = (url.searchParams.get("session") || "").slice(0, 64);
       const { results } = await env.DB.prepare(
-        "SELECT name, score, wave, mode, created_at FROM scores ORDER BY score DESC LIMIT 25"
-      ).all();
+        "SELECT name, score, wave, mode, created_at FROM scores WHERE session = ?1 ORDER BY score DESC LIMIT 25"
+      ).bind(session).all();
       return json({ scores: results }, 200, request);
     }
 
@@ -45,9 +46,10 @@ export default {
       }
       // TODO before production: verify Turnstile token (body.turnstileToken)
       // with env.TURNSTILE_SECRET, and rate-limit per IP (Workers KV / WAF rule).
+      const session = String(body.session || "").slice(0, 64);
       await env.DB.prepare(
-        "INSERT INTO scores (name, score, wave, mode) VALUES (?1, ?2, ?3, ?4)"
-      ).bind(name, Math.floor(score), wave, mode).run();
+        "INSERT INTO scores (name, score, wave, mode, session) VALUES (?1, ?2, ?3, ?4, ?5)"
+      ).bind(name, Math.floor(score), wave, mode, session).run();
       return json({ ok: true }, 201, request);
     }
 

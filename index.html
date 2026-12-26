@@ -218,7 +218,7 @@
 </div>
 <canvas id="compass" width="300" height="26"></canvas>
 
-<div id="versionBadge" style="position:fixed;right:10px;bottom:8px;z-index:40;font:600 11px ui-monospace,Menlo,monospace;color:#e8e2cc;background:rgba(20,24,18,.55);padding:3px 8px;border-radius:6px;letter-spacing:.08em;pointer-events:none;">v2.5.0-test</div>
+<div id="versionBadge" style="position:fixed;right:10px;bottom:8px;z-index:40;font:600 11px ui-monospace,Menlo,monospace;color:#e8e2cc;background:rgba(20,24,18,.55);padding:3px 8px;border-radius:6px;letter-spacing:.08em;pointer-events:none;">v2.6.0-test</div>
 <div id="grade"></div>
 <div id="grain"></div>
 <div id="supplyAlert"><span class="dot"></span>AMMO DROP INBOUND — SHOOT THE CRATE TO COLLECT</div>
@@ -1364,7 +1364,7 @@ function buildGuns() {
   camera.add(muzzleLight);
 }
 buildGuns();
-var radarSizes = [168, 250, 350, 460], radarIdx = 0;
+var radarSizes = [168, 250, 350, 460], radarIdx = 1; setRadarSize(1);
 function setRadarSize(i) {
   radarIdx = Math.max(0, Math.min(radarSizes.length - 1, i));
   var px = Math.min(radarSizes[radarIdx], Math.floor(Math.min(innerWidth, innerHeight) * 0.72));
@@ -3125,6 +3125,13 @@ function gameOver() {
 }
 /* ===== Leaderboard (Cloudflare Worker + D1; browser holds no credentials) ===== */
 var LB_API = "https://beach-defense-leaderboard.beach-defense.workers.dev";
+var LB_SESSION = (function () {
+  try {
+    var id = sessionStorage.getItem("bd_session");
+    if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem("bd_session", id); }
+    return id;
+  } catch (e) { return "nosession"; }
+})();
 var lbSubmitted = false;
 function lbEl(id) { return document.getElementById(id); }
 function lbReset() {
@@ -3139,9 +3146,9 @@ function lbReset() {
 function lbLoad() {
   var list = lbEl("lbList"); if (!list) return;
   list.innerHTML = "<li style='list-style:none;opacity:.7;'>Loading…</li>";
-  fetch(LB_API + "/api/leaderboard").then(function (r) { return r.json(); }).then(function (d) {
+  fetch(LB_API + "/api/leaderboard?session=" + encodeURIComponent(LB_SESSION)).then(function (r) { return r.json(); }).then(function (d) {
     var scores = (d && d.scores) || [];
-    if (!scores.length) { list.innerHTML = "<li style='list-style:none;opacity:.7;'>No scores yet — be the first.</li>"; return; }
+    if (!scores.length) { list.innerHTML = "<li style='list-style:none;opacity:.7;'>No scores this session yet — be the first.</li>"; return; }
     list.innerHTML = scores.map(function (row) {
       var name = String(row.name).replace(/[<>&"]/g, "");
       return "<li><b>" + name + "</b> — " + Number(row.score).toLocaleString() +
@@ -3160,7 +3167,7 @@ function lbSubmitScore() {
   btn.disabled = true; st.textContent = "Submitting…";
   fetch(LB_API + "/api/scores", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name: name, score: state.score, wave: state.wave, mode: state.difficulty })
+    body: JSON.stringify({ name: name, score: state.score, wave: state.wave, mode: state.difficulty, session: LB_SESSION })
   }).then(function (r) {
     if (!r.ok) throw new Error("bad");
     lbSubmitted = true; btn.textContent = "SUBMITTED ✓"; st.textContent = "Score saved.";
