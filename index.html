@@ -218,7 +218,7 @@
 </div>
 <canvas id="compass" width="300" height="26"></canvas>
 
-<div id="versionBadge" style="position:fixed;right:10px;bottom:8px;z-index:40;font:600 11px ui-monospace,Menlo,monospace;color:#e8e2cc;background:rgba(20,24,18,.55);padding:3px 8px;border-radius:6px;letter-spacing:.08em;pointer-events:none;">v2.6.0-test</div>
+<div id="versionBadge" style="position:fixed;right:10px;bottom:8px;z-index:40;font:600 11px ui-monospace,Menlo,monospace;color:#e8e2cc;background:rgba(20,24,18,.55);padding:3px 8px;border-radius:6px;letter-spacing:.08em;pointer-events:none;">v2.7.1-test</div>
 <div id="grade"></div>
 <div id="grain"></div>
 <div id="supplyAlert"><span class="dot"></span>AMMO DROP INBOUND — SHOOT THE CRATE TO COLLECT</div>
@@ -266,6 +266,14 @@
     </div>
     <div style="display:flex;gap:8px;justify-content:center;margin:12px 0 4px;">
       <input id="playerName" maxlength="24" placeholder="Your name (for leaderboard)" style="flex:1;max-width:300px;padding:11px 14px;border-radius:8px;border:1px solid #556;background:#101812;color:#e8f2e4;font-size:16px;text-align:center;">
+    </div>
+    <div id="nameReminder" style="display:none;margin:10px auto;max-width:420px;padding:12px;border:1px solid #c9a227;border-radius:10px;background:#1c1a10;color:#f2e6c4;">
+      <div style="font-weight:700;margin-bottom:6px;">No name entered</div>
+      <div style="font-size:14px;opacity:.9;margin-bottom:10px;">Your score will be saved as <b>Guest</b> on the leaderboard. Enter a name, or continue without one.</div>
+      <div style="display:flex;gap:8px;justify-content:center;">
+        <button id="nameEnterBtn" style="padding:8px 14px;border-radius:8px;border:0;background:#7ee787;color:#0a140c;font-weight:700;cursor:pointer;">ENTER NAME</button>
+        <button id="nameGuestBtn" style="padding:8px 14px;border-radius:8px;border:1px solid #776;background:#2a2a1c;color:#f2e6c4;font-weight:700;cursor:pointer;">CONTINUE AS GUEST</button>
+      </div>
     </div>
     <button class="bigBtn" id="startBtn">▶&nbsp; START DEFENSE</button>
   </div>
@@ -1055,7 +1063,7 @@ function buildEnvironment() {
     palm.rotation.y = srand() * Math.PI * 2;
     palm.userData.crown = crown;
     palm.userData.phase = srand() * 6.28;
-    scene.add(palm); palms.push(palm); obstacles.push({ x: px, z: pz, r: 0.55 });
+    scene.add(palm); palms.push(palm); obstacles.push({ x: px, z: pz, r: 0.85 });
   }
 
   /* rocks + grass tufts */
@@ -1073,7 +1081,7 @@ function buildEnvironment() {
     }
     rockGeo.computeVertexNormals();
     var rock = new THREE.Mesh(rockGeo, rockMat);
-    obstacles.push({ x: Math.cos(ra) * rr, z: Math.sin(ra) * rr, r: rockR * 0.92 });
+    obstacles.push({ x: Math.cos(ra) * rr, z: Math.sin(ra) * rr, r: rockR * 1.18 });
     rock.position.set(Math.cos(ra) * rr, terrainHeight(Math.cos(ra) * rr, Math.sin(ra) * rr) + 0.25, Math.sin(ra) * rr);
     rock.rotation.set(srand() * 3, srand() * 3, srand() * 3);
     rock.scale.y = 0.65; rock.castShadow = true; rock.receiveShadow = true;
@@ -1113,6 +1121,7 @@ function buildEnvironment() {
       puffB.scale.y = 0.72; puffB.castShadow = false;
       scene.add(puffB);
     }
+    obstacles.push({ x: bx, z: bz, r: 1.5 });
   }
 
   /* distant islands + clouds */
@@ -1230,8 +1239,8 @@ buildEnvironment();
       }
     });
   }
-  scatter("assets/palm.glb", 14, 24, 62, 2.2, 3.4, 0.35, 0.1);
-  scatter("assets/rock.glb", 12, 30, 70, 0.8, 1.7, 0.85, 0.35);
+  scatter("assets/palm.glb", 14, 24, 62, 2.2, 3.4, 0.5, 0.1);
+  scatter("assets/rock.glb", 12, 30, 70, 0.8, 1.7, 1.15, 0.35);
   scatter("assets/grass.glb", 90, 14, 55, 0.9, 1.8, 0, 0.03);
   scatter("assets/crate.glb", 10, 12, 26, 1.1, 1.7, 0.62, 0);
   var concMat = mat(0x8f8c84, 0.94);
@@ -1611,16 +1620,13 @@ function buildGLBSoldier(para) {
   model.scale.setScalar(1.06);
   g.add(model);
   if (soldierRifle) {
-    var wrist = model.getObjectByName("WristR");
-    if (wrist) {
-      var rifle = soldierRifle.clone(true);
-      rifle.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
-      /* bone world scale is 100 (cm rig): 0.0016 local ~= 0.85m rifle */
-      rifle.scale.setScalar(0.0016);
-      rifle.rotation.set(0, -Math.PI / 2, 0);
-      rifle.position.set(0, 0.02, 0.05);
-      wrist.add(rifle);
-    }
+    var rifle = soldierRifle.clone(true);
+    rifle.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
+    /* assault rifle at shoulder height, barrel forward (+Z, soldier facing) */
+    rifle.scale.setScalar(0.19);
+    rifle.rotation.set(0.04, -Math.PI / 2, 0);
+    rifle.position.set(0.24, 1.32, 0.34);
+    model.add(rifle);
   }
   g.userData.anim = { mixer: new THREE.AnimationMixer(model), actions: {}, current: null };
   setSoldierClip(g, para ? "Idle_Gun" : "Run_Shoot");
@@ -3216,7 +3222,26 @@ document.querySelectorAll(".modeBtn").forEach(function (btn) {
   btn.addEventListener("click", function () { initAudio(); setDifficulty(btn.getAttribute("data-mode"), false); tone(700, 900, 0.07, 0.1, "square"); });
 });
 if (el.modeBtn) el.modeBtn.addEventListener("click", function () { initAudio(); cycleDifficulty(); });
-document.getElementById("startBtn").addEventListener("click", startGame);
+document.getElementById("startBtn").addEventListener("click", function () {
+  var pn = document.getElementById("playerName");
+  var saved = "";
+  try { saved = localStorage.getItem("bd_name") || ""; } catch (e) {}
+  if (pn && !pn.value.trim() && !saved) {
+    document.getElementById("nameReminder").style.display = "block";
+    return;
+  }
+  document.getElementById("nameReminder").style.display = "none";
+  startGame();
+});
+document.getElementById("nameEnterBtn").addEventListener("click", function () {
+  document.getElementById("nameReminder").style.display = "none";
+  document.getElementById("playerName").focus();
+});
+document.getElementById("nameGuestBtn").addEventListener("click", function () {
+  document.getElementById("nameReminder").style.display = "none";
+  var pn = document.getElementById("playerName"); if (pn) pn.value = "Guest";
+  startGame();
+});
 document.getElementById("againBtn").addEventListener("click", startGame);
 el.pauseBtn.addEventListener("click", function () { initAudio(); togglePause(); });
 document.getElementById("exitBtn").addEventListener("click", exitGame);

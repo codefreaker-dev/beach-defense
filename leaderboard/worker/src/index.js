@@ -23,6 +23,14 @@ function json(data, status = 200, request) {
 }
 
 export default {
+  // Scheduled cleanup: delete scores from sessions inactive for 6+ months.
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(
+      env.DB.prepare(
+        "DELETE FROM scores WHERE created_at < datetime('now', '-6 months')"
+      ).run()
+    );
+  },
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return cors(new Response(null, { status: 204 }), request);
