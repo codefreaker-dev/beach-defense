@@ -212,7 +212,7 @@
 </div>
 <canvas id="compass" width="300" height="26"></canvas>
 
-<div id="versionBadge" style="position:fixed;right:10px;bottom:8px;z-index:40;font:600 11px ui-monospace,Menlo,monospace;color:#e8e2cc;background:rgba(20,24,18,.55);padding:3px 8px;border-radius:6px;letter-spacing:.08em;pointer-events:none;">v2.1.0</div>
+<div id="versionBadge" style="position:fixed;right:10px;bottom:8px;z-index:40;font:600 11px ui-monospace,Menlo,monospace;color:#e8e2cc;background:rgba(20,24,18,.55);padding:3px 8px;border-radius:6px;letter-spacing:.08em;pointer-events:none;">v2.2.0-test</div>
 <div id="grade"></div>
 <div id="grain"></div>
 <div id="supplyAlert"><span class="dot"></span>AMMO DROP INBOUND — SHOOT THE CRATE TO COLLECT</div>
@@ -279,6 +279,15 @@
       <button class="modeBtn" data-mode="easy" aria-pressed="false"><span class="mName">EASY</span><span class="mSub">Slower, weaker enemies</span></button>
       <button class="modeBtn selected" data-mode="moderate" aria-pressed="true"><span class="mName">MODERATE</span><span class="mSub">The intended fight</span></button>
       <button class="modeBtn" data-mode="hard" aria-pressed="false"><span class="mName">HARD</span><span class="mSub">Tougher · 2× score</span></button>
+    </div>
+    <div id="lbBox" style="margin:14px auto 4px;max-width:420px;text-align:left;">
+      <div class="modeLabel" style="text-align:center;">🏆 LEADERBOARD</div>
+      <div style="display:flex;gap:8px;justify-content:center;margin:8px 0;">
+        <input id="lbName" maxlength="24" placeholder="Your name" style="flex:1;max-width:220px;padding:9px 12px;border-radius:8px;border:1px solid #556;background:#101812;color:#e8f2e4;font-size:15px;">
+        <button id="lbSubmit" style="padding:9px 16px;border-radius:8px;border:0;background:#7ee787;color:#0a140c;font-weight:700;cursor:pointer;">SUBMIT SCORE</button>
+      </div>
+      <div id="lbStatus" style="text-align:center;font-size:13px;opacity:.85;min-height:18px;"></div>
+      <ol id="lbList" style="margin:8px 0 0;padding-left:26px;font-size:14px;line-height:1.55;"></ol>
     </div>
     <button class="bigBtn" id="againBtn">↻&nbsp; DEFEND AGAIN</button>
   </div>
@@ -3055,7 +3064,53 @@ function gameOver() {
   updateSupplyAlert();
   el.overLine.textContent = "The bunker held through wave " + state.wave + " before being overrun.";
   setTimeout(function () { if (state.mode === "over") el.overOverlay.classList.remove("hidden"); }, 1100);
+  lbReset(); lbLoad();
 }
+/* ===== Leaderboard (Cloudflare Worker + D1; browser holds no credentials) ===== */
+var LB_API = "https://beach-defense-leaderboard.beach-defense.workers.dev";
+var lbSubmitted = false;
+function lbEl(id) { return document.getElementById(id); }
+function lbReset() {
+  lbSubmitted = false;
+  var btn = lbEl("lbSubmit"); if (btn) { btn.disabled = false; btn.textContent = "SUBMIT SCORE"; }
+  var st = lbEl("lbStatus"); if (st) st.textContent = "";
+  var nm = lbEl("lbName");
+  if (nm && !nm.value) { try { nm.value = localStorage.getItem("bd_name") || ""; } catch (e) {} }
+}
+function lbLoad() {
+  var list = lbEl("lbList"); if (!list) return;
+  list.innerHTML = "<li style='list-style:none;opacity:.7;'>Loading…</li>";
+  fetch(LB_API + "/api/leaderboard").then(function (r) { return r.json(); }).then(function (d) {
+    var scores = (d && d.scores) || [];
+    if (!scores.length) { list.innerHTML = "<li style='list-style:none;opacity:.7;'>No scores yet — be the first.</li>"; return; }
+    list.innerHTML = scores.map(function (row) {
+      var name = String(row.name).replace(/[<>&"]/g, "");
+      return "<li><b>" + name + "</b> — " + Number(row.score).toLocaleString() +
+        " <span style='opacity:.65;'>(wave " + row.wave + ", " + row.mode + ")</span></li>";
+    }).join("");
+  }).catch(function () {
+    list.innerHTML = "<li style='list-style:none;opacity:.7;'>Leaderboard unavailable.</li>";
+  });
+}
+function lbSubmitScore() {
+  if (lbSubmitted) return;
+  var nm = lbEl("lbName"), st = lbEl("lbStatus"), btn = lbEl("lbSubmit");
+  var name = (nm.value || "").trim();
+  if (!name) { st.textContent = "Enter your name first."; nm.focus(); return; }
+  try { localStorage.setItem("bd_name", name); } catch (e) {}
+  btn.disabled = true; st.textContent = "Submitting…";
+  fetch(LB_API + "/api/scores", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: name, score: state.score, wave: state.wave, mode: state.difficulty })
+  }).then(function (r) {
+    if (!r.ok) throw new Error("bad");
+    lbSubmitted = true; btn.textContent = "SUBMITTED ✓"; st.textContent = "Score saved.";
+    lbLoad();
+  }).catch(function () {
+    btn.disabled = false; st.textContent = "Submit failed — try again.";
+  });
+}
+(function () { var btn = lbEl("lbSubmit"); if (btn) btn.addEventListener("click", lbSubmitScore); })();
 function togglePause() {
   if (state.mode === "playing") {
     state.mode = "paused";
