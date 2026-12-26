@@ -1,27 +1,30 @@
-name: Release PROD (GitHub Pages)
+name: Release PROD (Cloudflare Pages)
 # Manual release with approval: run this workflow, approve the
-# "production" environment, and main is published to GitHub Pages.
-# One-time setup: repo Settings -> Environments -> production ->
-# Required reviewers = Kaumina. Settings -> Pages -> Source = GitHub Actions.
+# "production" environment, and main is published to Cloudflare Pages
+# project "beach-defense" (https://beach-defense.pages.dev).
+# Works with a private repo; game URL stays public.
 on:
   workflow_dispatch:
-permissions:
-  contents: read
-  pages: write
-  id-token: write
 jobs:
   deploy-prod:
     runs-on: ubuntu-latest
     environment:
       name: production
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: https://beach-defense.pages.dev
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - name: Create Pages project if missing
+        uses: cloudflare/wrangler-action@v3
+        continue-on-error: true
         with:
-          path: .
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages project create beach-defense --production-branch=main
+      - name: Deploy to Cloudflare Pages (prod)
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy . --project-name=beach-defense --branch=main
