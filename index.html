@@ -218,7 +218,7 @@
 </div>
 <canvas id="compass" width="300" height="26"></canvas>
 
-<div id="versionBadge" style="position:fixed;right:10px;bottom:8px;z-index:40;font:600 11px ui-monospace,Menlo,monospace;color:#e8e2cc;background:rgba(20,24,18,.55);padding:3px 8px;border-radius:6px;letter-spacing:.08em;pointer-events:none;">v2.7.2-test</div>
+<div id="versionBadge" style="position:fixed;right:10px;bottom:8px;z-index:40;font:600 11px ui-monospace,Menlo,monospace;color:#e8e2cc;background:rgba(20,24,18,.55);padding:3px 8px;border-radius:6px;letter-spacing:.08em;pointer-events:none;">v2.8.0-test</div>
 <div id="grade"></div>
 <div id="grain"></div>
 <div id="supplyAlert"><span class="dot"></span>AMMO DROP INBOUND — SHOOT THE CRATE TO COLLECT</div>
@@ -3139,10 +3139,21 @@ function lbReset() {
   if (nm && pn && pn.value.trim()) nm.value = pn.value.trim();
   if (nm && !nm.value) { try { nm.value = localStorage.getItem("bd_name") || ""; } catch (e) {} }
 }
+window.addEventListener("error", function (e) {
+  var o = document.getElementById("errOverlay"), m = document.getElementById("errMsg");
+  if (o && m) { m.textContent = (e.message || "Unknown error") + " — please screenshot this with the version badge."; o.style.display = "block"; }
+});
+function lbFetch(url, opts) {
+  var ctrl = ("AbortController" in window) ? new AbortController() : null;
+  var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 6000) : null;
+  opts = opts || {}; if (ctrl) opts.signal = ctrl.signal;
+  return fetch(url, opts).then(function (r) { if (timer) clearTimeout(timer); return r; },
+    function (err) { if (timer) clearTimeout(timer); throw err; });
+}
 function lbLoad() {
   var list = lbEl("lbList"); if (!list) return;
   list.innerHTML = "<li style='list-style:none;opacity:.7;'>Loading…</li>";
-  fetch(LB_API + "/api/leaderboard?session=" + encodeURIComponent(LB_SESSION)).then(function (r) { return r.json(); }).then(function (d) {
+  lbFetch(LB_API + "/api/leaderboard?session=" + encodeURIComponent(LB_SESSION)).then(function (r) { return r.json(); }).then(function (d) {
     var scores = (d && d.scores) || [];
     if (!scores.length) { list.innerHTML = "<li style='list-style:none;opacity:.7;'>No scores this session yet — be the first.</li>"; return; }
     list.innerHTML = scores.map(function (row) {
@@ -3161,7 +3172,7 @@ function lbSubmitScore() {
   if (!name) { st.textContent = "Enter your name first."; nm.focus(); return; }
   try { localStorage.setItem("bd_name", name); } catch (e) {}
   btn.disabled = true; st.textContent = "Submitting…";
-  fetch(LB_API + "/api/scores", {
+  lbFetch(LB_API + "/api/scores", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ name: name, score: state.score, wave: state.wave, mode: state.difficulty, session: LB_SESSION })
   }).then(function (r) {
@@ -3387,6 +3398,24 @@ function resize() {
   if (bloomPass) bloomPass.resolution.set(w, h);
 }
 window.addEventListener("resize", resize);
+/* auto-quality: degrade pixel ratio / bloom / shadows if FPS stays low */
+var _qFrames = 0, _qStart = 0, _qLevel = 0;
+function qualityTick(now) {
+  if (!_qStart) { _qStart = now; return; }
+  _qFrames++;
+  if (now - _qStart < 4000) return;
+  var fps = _qFrames * 1000 / (now - _qStart);
+  _qFrames = 0; _qStart = now;
+  if (fps >= 45 || _qLevel >= 3) return;
+  _qLevel++;
+  if (_qLevel === 1) { renderer.setPixelRatio(1.25); composer.setPixelRatio(1.25); resize(); }
+  else if (_qLevel === 2) { renderer.setPixelRatio(1); composer.setPixelRatio(1); resize(); }
+  else if (_qLevel === 3) {
+    if (typeof bloomPass !== "undefined" && bloomPass) bloomPass.enabled = false;
+    renderer.shadowMap.enabled = false;
+    scene.traverse(function (o) { if (o.material) o.material.needsUpdate = true; });
+  }
+}
 resize();
 
 /* ============================ MAIN LOOP ============================ */
@@ -3395,6 +3424,7 @@ function animate(now) {
   requestAnimationFrame(animate);
   try {
     var dt = clamp((now - lastTime) / 1000, 0, 0.05);
+  qualityTick(now);
     lastTime = now;
     state.time += dt;
 
@@ -3569,5 +3599,9 @@ drawRadar(); drawCompass();
 requestAnimationFrame(animate);
 })();
 </script>
+<div id="errOverlay" style="display:none;position:fixed;inset:0;z-index:999;background:rgba(10,10,8,.92);color:#f2e6c4;font-family:monospace;padding:40px;text-align:center;">
+  <h2>Something broke</h2><p id="errMsg" style="opacity:.85;"></p>
+  <button onclick="location.reload()" style="padding:12px 24px;border-radius:10px;border:0;background:#7ee787;font-weight:700;cursor:pointer;">RELOAD GAME</button>
+</div>
 </body>
 </html>
