@@ -9,8 +9,9 @@ const ALLOWED_ORIGINS = [
 
 function cors(resp, request) {
   const origin = request && request.headers.get("Origin");
-  resp.headers.set("Access-Control-Allow-Origin",
-    ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0]);
+  const allowed = ALLOWED_ORIGINS.includes(origin) ||
+    (origin && /^https:\/\/[a-z0-9-]+\.beach-defense-test\.pages\.dev$/.test(origin));
+  resp.headers.set("Access-Control-Allow-Origin", allowed ? origin : ALLOWED_ORIGINS[0]);
   resp.headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
   resp.headers.set("Access-Control-Allow-Headers", "Content-Type");
   return resp;
