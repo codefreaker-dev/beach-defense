@@ -24,3 +24,4 @@ Original art and code; gameplay inspired by classic fixed-bunker defense shooter
 - Seagull model (`assets/seagull.glb`): [Mint](https://mint.gg/free-3d-models/seagull) CC0 1.0 library.
 
 <!-- test deploy trigger 2026-12-26 -->
+<!-- retrigger test deploy 2 -->
