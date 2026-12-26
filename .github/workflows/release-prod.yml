@@ -1,0 +1,27 @@
+name: Release PROD (GitHub Pages)
+# Manual release with approval: run this workflow, approve the
+# "production" environment, and main is published to GitHub Pages.
+# One-time setup: repo Settings -> Environments -> production ->
+# Required reviewers = Kaumina. Settings -> Pages -> Source = GitHub Actions.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  deploy-prod:
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -191,18 +191,24 @@
     <div id="healthBarOuter"><div id="healthBar"></div></div>
   </div>
   <div class="stat"><div class="label">WAVE</div><div class="value" id="waveVal">–</div></div>
+  <div class="stat"><div class="label">PLAYER</div><div class="value" id="playerVal" style="font-size:15px;">—</div></div>
   <div class="stat"><div class="label">SCORE</div><div class="value" id="scoreVal">0</div></div>
   <div class="stat" id="hostilesStat"><div class="label">HOSTILES</div><div class="value" id="hostilesVal">0</div></div>
   <div id="topBtns">
     <button class="iconBtn" id="modeBtn" aria-label="Change difficulty mode">MOD</button>
     <button class="iconBtn" id="pauseBtn" aria-label="Pause game">❚❚</button>
     <button class="iconBtn" id="muteBtn" aria-label="Toggle sound">SOUND</button>
+    <button class="iconBtn" id="exitBtn" aria-label="Exit game">EXIT</button>
   </div>
 </div>
 
 <div id="radarWrap" class="plate">
   <canvas id="radar" width="336" height="336"></canvas>
   <div class="label">RADAR 135M</div>
+  <div style="display:flex;gap:6px;justify-content:center;margin-top:5px;">
+    <button id="radarZoomOut" aria-label="Radar zoom out" style="width:34px;height:26px;border-radius:6px;border:1px solid #3d5a45;background:#12241a;color:#b8f0c8;font-size:16px;font-weight:800;cursor:pointer;">−</button>
+    <button id="radarZoomIn" aria-label="Radar zoom in" style="width:34px;height:26px;border-radius:6px;border:1px solid #3d5a45;background:#12241a;color:#b8f0c8;font-size:16px;font-weight:800;cursor:pointer;">+</button>
+  </div>
   <div id="radarLegend">
     <span><i class="lg-inf"></i>INF</span>
     <span><i class="lg-arm"></i>ARM</span>
@@ -212,7 +218,7 @@
 </div>
 <canvas id="compass" width="300" height="26"></canvas>
 
-<div id="versionBadge" style="position:fixed;right:10px;bottom:8px;z-index:40;font:600 11px ui-monospace,Menlo,monospace;color:#e8e2cc;background:rgba(20,24,18,.55);padding:3px 8px;border-radius:6px;letter-spacing:.08em;pointer-events:none;">v2.1.0</div>
+<div id="versionBadge" style="position:fixed;right:10px;bottom:8px;z-index:40;font:600 11px ui-monospace,Menlo,monospace;color:#e8e2cc;background:rgba(20,24,18,.55);padding:3px 8px;border-radius:6px;letter-spacing:.08em;pointer-events:none;">v2.8.0</div>
 <div id="grade"></div>
 <div id="grain"></div>
 <div id="supplyAlert"><span class="dot"></span>AMMO DROP INBOUND — SHOOT THE CRATE TO COLLECT</div>
@@ -240,7 +246,7 @@
 
 <div class="overlay" id="startOverlay">
   <div class="panel plate">
-    <div class="kicker">FIXED BUNKER · 360° DEFENSE · PROTOTYPE</div>
+    <div class="kicker">FIXED BUNKER · 360° DEFENSE · ENEMIES FROM LAND SIDE</div>
     <h1>BEACH<br>DEFENSE</h1>
     <p>You are the gunner. Infantry, armor and aircraft are closing in from every direction — hold the bunker through as many waves as you can. Match the weapon to the target: cannon and missiles crack armor, the Vulcan shreds aircraft. Ammo arrives by parachute: shoot the falling crate to collect it fast, or let it land and your crew will haul it in.</p>
     <div class="modeLabel">GAME MODE</div>
@@ -257,6 +263,17 @@
       <span><b>A D / ← →</b> rotate</span>
       <span><b>W S / ↑ ↓</b> raise · lower</span>
       <span><b>R</b> reload · <b>SPACE</b> fire · <b>M</b> mode</span>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:center;margin:12px 0 4px;">
+      <input id="playerName" maxlength="24" placeholder="Your name (for leaderboard)" style="flex:1;max-width:300px;padding:11px 14px;border-radius:8px;border:1px solid #556;background:#101812;color:#e8f2e4;font-size:16px;text-align:center;">
+    </div>
+    <div id="nameReminder" style="display:none;margin:10px auto;max-width:420px;padding:12px;border:1px solid #c9a227;border-radius:10px;background:#1c1a10;color:#f2e6c4;">
+      <div style="font-weight:700;margin-bottom:6px;">No name entered</div>
+      <div style="font-size:14px;opacity:.9;margin-bottom:10px;">Your score will be saved as <b>Guest</b> on the leaderboard. Enter a name, or continue without one.</div>
+      <div style="display:flex;gap:8px;justify-content:center;">
+        <button id="nameEnterBtn" style="padding:8px 14px;border-radius:8px;border:0;background:#7ee787;color:#0a140c;font-weight:700;cursor:pointer;">ENTER NAME</button>
+        <button id="nameGuestBtn" style="padding:8px 14px;border-radius:8px;border:1px solid #776;background:#2a2a1c;color:#f2e6c4;font-weight:700;cursor:pointer;">CONTINUE AS GUEST</button>
+      </div>
     </div>
     <button class="bigBtn" id="startBtn">▶&nbsp; START DEFENSE</button>
   </div>
@@ -280,7 +297,19 @@
       <button class="modeBtn selected" data-mode="moderate" aria-pressed="true"><span class="mName">MODERATE</span><span class="mSub">The intended fight</span></button>
       <button class="modeBtn" data-mode="hard" aria-pressed="false"><span class="mName">HARD</span><span class="mSub">Tougher · 2× score</span></button>
     </div>
-    <button class="bigBtn" id="againBtn">↻&nbsp; DEFEND AGAIN</button>
+    <div id="lbBox" style="margin:14px auto 4px;max-width:420px;text-align:left;">
+      <div class="modeLabel" style="text-align:center;">🏆 LEADERBOARD</div>
+      <div style="display:flex;gap:8px;justify-content:center;margin:8px 0;">
+        <input id="lbName" maxlength="24" placeholder="Your name" style="display:none;">
+        <button id="lbSubmit" style="padding:9px 16px;border-radius:8px;border:0;background:#7ee787;color:#0a140c;font-weight:700;cursor:pointer;">SUBMIT SCORE</button>
+      </div>
+      <div id="lbStatus" style="text-align:center;font-size:13px;opacity:.85;min-height:18px;"></div>
+      <ol id="lbList" style="margin:8px 0 0;padding-left:26px;font-size:14px;line-height:1.55;"></ol>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+      <button class="bigBtn" id="againBtn">↻&nbsp; DEFEND AGAIN</button>
+      <button class="bigBtn" id="overExitBtn" style="background:#3a4540;color:#e8f2e4;">✕&nbsp; EXIT</button>
+    </div>
   </div>
 </div>
 
@@ -923,21 +952,22 @@ function buildEnvironment() {
 
   /* bunker platform + sandbag ring */
   var concrete = mat(0x9d9a92, 0.94, 0, concreteTex);
-  var platform = cyl(7.4, 8.4, 1.5, concrete, 0, 0.75, 0, 36);
+  var platform = cyl(5.6, 6.4, 1.5, concrete, 0, 0.75, 0, 36);
   platform.receiveShadow = platform.castShadow = true; scene.add(platform);
-  var apron = cyl(9.6, 10.4, 0.5, mat(0x8b887f, 0.96, 0, concreteTex), 0, 0.25, 0, 36);
+  var apron = cyl(7.4, 8.2, 0.5, mat(0x8b887f, 0.96, 0, concreteTex), 0, 0.25, 0, 36);
   apron.receiveShadow = apron.castShadow = true; scene.add(apron);
-  var rim = new THREE.Mesh(new THREE.TorusGeometry(7.45, 0.16, 8, 48), mat(0x7e7b72, 0.9, 0, concreteTex));
+  var rim = new THREE.Mesh(new THREE.TorusGeometry(5.65, 0.16, 8, 48), mat(0x7e7b72, 0.9, 0, concreteTex));
   rim.rotation.x = Math.PI / 2; rim.position.y = 1.5; rim.castShadow = rim.receiveShadow = true; scene.add(rim);
-  var bagMat = mat(0x9a8a62, 0.98, 0, bagTex), bagMat2 = mat(0x87784f, 0.98, 0, bagTex);
+  var blockMat = mat(0x8f8c84, 0.95, 0, concreteTex), blockMat2 = mat(0x7e7b72, 0.95, 0, concreteTex);
   for (var layer = 0; layer < 3; layer++) {
-    var count = 22, radius = 7.0 - layer * 0.3;
+    var count = 19, radius = 5.35 - layer * 0.26;
     for (var b = 0; b < count; b++) {
-      var a = (b / count) * Math.PI * 2 + layer * 0.12;
-      var bag = sph(0.52, b % 2 ? bagMat : bagMat2, Math.cos(a) * radius, 1.62 + layer * 0.44, Math.sin(a) * radius);
-      bag.scale.set(1.45, 0.42, 0.78); bag.castShadow = bag.receiveShadow = true;
-      bag.rotation.y = -a;
-      scene.add(bag);
+      var a = (b / count) * Math.PI * 2 + layer * 0.13;
+      var block = box(1.55, 0.42, 0.72, b % 2 ? blockMat : blockMat2,
+        Math.cos(a) * radius, 1.72 + layer * 0.44, Math.sin(a) * radius);
+      block.rotation.y = -a + Math.PI / 2;
+      block.castShadow = block.receiveShadow = true;
+      scene.add(block);
     }
   }
   /* ammo crates + barrels near bunker */
@@ -1033,7 +1063,7 @@ function buildEnvironment() {
     palm.rotation.y = srand() * Math.PI * 2;
     palm.userData.crown = crown;
     palm.userData.phase = srand() * 6.28;
-    scene.add(palm); palms.push(palm); obstacles.push({ x: px, z: pz, r: 0.55 });
+    scene.add(palm); palms.push(palm); obstacles.push({ x: px, z: pz, r: 0.85 });
   }
 
   /* rocks + grass tufts */
@@ -1051,7 +1081,7 @@ function buildEnvironment() {
     }
     rockGeo.computeVertexNormals();
     var rock = new THREE.Mesh(rockGeo, rockMat);
-    obstacles.push({ x: Math.cos(ra) * rr, z: Math.sin(ra) * rr, r: rockR * 0.92 });
+    obstacles.push({ x: Math.cos(ra) * rr, z: Math.sin(ra) * rr, r: rockR * 1.18 });
     rock.position.set(Math.cos(ra) * rr, terrainHeight(Math.cos(ra) * rr, Math.sin(ra) * rr) + 0.25, Math.sin(ra) * rr);
     rock.rotation.set(srand() * 3, srand() * 3, srand() * 3);
     rock.scale.y = 0.65; rock.castShadow = true; rock.receiveShadow = true;
@@ -1091,6 +1121,7 @@ function buildEnvironment() {
       puffB.scale.y = 0.72; puffB.castShadow = false;
       scene.add(puffB);
     }
+    obstacles.push({ x: bx, z: bz, r: 1.5 });
   }
 
   /* distant islands + clouds */
@@ -1208,8 +1239,8 @@ buildEnvironment();
       }
     });
   }
-  scatter("assets/palm.glb", 14, 24, 62, 2.2, 3.4, 0.35, 0.1);
-  scatter("assets/rock.glb", 12, 30, 70, 0.8, 1.7, 0.85, 0.35);
+  scatter("assets/palm.glb", 14, 24, 62, 2.2, 3.4, 0.5, 0.1);
+  scatter("assets/rock.glb", 12, 30, 70, 0.8, 1.7, 1.15, 0.35);
   scatter("assets/grass.glb", 90, 14, 55, 0.9, 1.8, 0, 0.03);
   scatter("assets/crate.glb", 10, 12, 26, 1.1, 1.7, 0.62, 0);
   var concMat = mat(0x8f8c84, 0.94);
@@ -1221,16 +1252,6 @@ buildEnvironment();
     scene.add(barrier);
     obstacles.push({ x: cx, z: cz, r: 1.7 });
   }
-  loader.load("assets/seagull.glb", function (gltf) {
-    [[9, 6], [-11, 9], [14, -8], [-8, -13], [20, 14]].forEach(function (pos) {
-      var gull = gltf.scene.clone(true);
-      gull.scale.setScalar(0.55);
-      gull.rotation.y = Math.random() * Math.PI * 2;
-      gull.position.set(pos[0], terrainHeight(pos[0], pos[1]) + 0.95, pos[1]);
-      gull.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
-      scene.add(gull);
-    });
-  });
 })();
 
 /* ============================ GUN VIEWMODEL ============================ */
@@ -1307,9 +1328,28 @@ function buildGuns() {
   var lGrip = box(0.09, 0.3, 0.12, mat(0x3a2e1e, 0.85), 0, -0.42, 0.05); lGrip.rotation.x = 0.3; launcher.add(lGrip);
   gunGroup.add(launcher); gunVariants.push(launcher);
   /* gloved hands on the weapon */
-  var gloveMat = mat(0x4a4234, 0.95);
-  var handR = sph(0.13, gloveMat, 0.03, -0.34, 0.12); handR.scale.set(0.9, 1.15, 1.25); gunGroup.add(handR);
-  var handL = sph(0.105, gloveMat, -0.09, -0.31, -0.58); handL.scale.set(0.9, 0.95, 1.3); gunGroup.add(handL);
+  var gloveMat = mat(0x4a4234, 0.95), sleeveMat = mat(0x55603f, 0.95);
+  function makeHand(x, y, z, gripAngle) {
+    var hand = new THREE.Group();
+    var palm = box(0.15, 0.17, 0.19, gloveMat, 0, 0, 0); palm.rotation.x = gripAngle; hand.add(palm);
+    for (var f = 0; f < 4; f++) {
+      var finger = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, 0.085, 3, 8), gloveMat);
+      finger.position.set(-0.055 + f * 0.037, -0.045, -0.1);
+      finger.rotation.x = 1.9; finger.castShadow = true; hand.add(finger);
+      var tip = new THREE.Mesh(new THREE.CapsuleGeometry(0.024, 0.05, 3, 8), gloveMat);
+      tip.position.set(-0.055 + f * 0.037, -0.105, -0.055);
+      tip.rotation.x = 0.7; hand.add(tip);
+    }
+    var thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.09, 3, 8), gloveMat);
+    thumb.position.set(0.09, -0.01, -0.06); thumb.rotation.z = -0.7; thumb.rotation.x = 0.9; hand.add(thumb);
+    var wrist = cyl(0.062, 0.07, 0.16, gloveMat, 0, -0.13, 0.06, 10); wrist.rotation.x = 0.5; hand.add(wrist);
+    var forearm = cyl(0.085, 0.11, 0.55, sleeveMat, 0.02, -0.38, 0.24, 12);
+    forearm.rotation.x = 0.85; forearm.castShadow = true; hand.add(forearm);
+    hand.position.set(x, y, z);
+    return hand;
+  }
+  gunGroup.add(makeHand(0.03, -0.3, 0.1, 0.45));   /* right hand on grip */
+  gunGroup.add(makeHand(-0.09, -0.28, -0.58, 0.15)); /* left hand on handguard */
 
   muzzleFlash = new THREE.Sprite(new THREE.SpriteMaterial({
     map: softTexture, color: 0xffc95e, transparent: true, opacity: 0,
@@ -1323,7 +1363,7 @@ function buildGuns() {
   camera.add(muzzleLight);
 }
 buildGuns();
-var radarSizes = [168, 250, 350, 460], radarIdx = 0;
+var radarSizes = [168, 250, 350, 460], radarIdx = 1; setRadarSize(1);
 function setRadarSize(i) {
   radarIdx = Math.max(0, Math.min(radarSizes.length - 1, i));
   var px = Math.min(radarSizes[radarIdx], Math.floor(Math.min(innerWidth, innerHeight) * 0.72));
@@ -1332,6 +1372,12 @@ function setRadarSize(i) {
 }
 document.getElementById("radarWrap").addEventListener("click", function () {
   setRadarSize((radarIdx + 1) % radarSizes.length);
+});
+document.getElementById("radarZoomIn").addEventListener("click", function (ev) {
+  ev.stopPropagation(); setRadarSize(radarIdx + 1);
+});
+document.getElementById("radarZoomOut").addEventListener("click", function (ev) {
+  ev.stopPropagation(); setRadarSize(radarIdx - 1);
 });
 document.getElementById("radarWrap").addEventListener("wheel", function (ev) {
   ev.preventDefault();
@@ -1564,16 +1610,13 @@ function buildGLBSoldier(para) {
   model.scale.setScalar(1.06);
   g.add(model);
   if (soldierRifle) {
-    var wrist = model.getObjectByName("WristR");
-    if (wrist) {
-      var rifle = soldierRifle.clone(true);
-      rifle.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
-      /* bone world scale is 100 (cm rig): 0.0016 local ~= 0.85m rifle */
-      rifle.scale.setScalar(0.0016);
-      rifle.rotation.set(0, -Math.PI / 2, 0);
-      rifle.position.set(0, 0.02, 0.05);
-      wrist.add(rifle);
-    }
+    var rifle = soldierRifle.clone(true);
+    rifle.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
+    /* assault rifle at shoulder height, barrel forward (+Z, soldier facing) */
+    rifle.scale.setScalar(0.19);
+    rifle.rotation.set(0.04, -Math.PI / 2, 0);
+    rifle.position.set(0.24, 1.32, 0.34);
+    model.add(rifle);
   }
   g.userData.anim = { mixer: new THREE.AnimationMixer(model), actions: {}, current: null };
   setSoldierClip(g, para ? "Idle_Gun" : "Run_Shoot");
@@ -2003,7 +2046,7 @@ function spawnEnemy(type) {
   var def = ENEMY_TYPES[type];
   var scale = 1 + (state.wave - 1) * 0.08;
   var group = BUILDERS[type]();
-  var angle = -Math.PI / 2 + (Math.random() * 2 - 1) * (Math.PI * 0.75); /* 270° sector */
+  var angle = Math.PI / 2 + (Math.random() * 2 - 1) * (Math.PI * 0.75); /* land-side sector */
   var e = {
     type: type, def: def, group: group,
     hp: def.hp * scale * diff().enemyHp, maxHp: def.hp * scale * diff().enemyHp,
@@ -2103,11 +2146,11 @@ function spawnAmmoDrop() {
   var fwdAngle = Math.atan2(-Math.sin(state.targetYaw), -Math.cos(state.targetYaw));
   var a = fwdAngle + rand(-1.05, 1.05);
   /* keep drops inside the 270° field of fire so they can always be shot */
-  var rel = a + Math.PI / 2;
+  var rel = a - Math.PI / 2;
   while (rel > Math.PI) rel -= Math.PI * 2;
   while (rel < -Math.PI) rel += Math.PI * 2;
   rel = clamp(rel, -Math.PI * 0.72, Math.PI * 0.72);
-  a = rel - Math.PI / 2;
+  a = rel + Math.PI / 2;
   var r = rand(19, 30);
   var x = Math.cos(a) * r, z = Math.sin(a) * r;
   group.position.set(x, rand(38, 46), z);
@@ -2330,7 +2373,7 @@ function drawRadar() {
   g.strokeStyle = "rgba(255,90,60,0.45)"; g.lineWidth = 1.5; g.stroke();
   g.fillStyle = "rgba(255,170,150,0.85)";
   g.font = "800 12px ui-monospace, Menlo, monospace"; g.textAlign = "center";
-  g.fillText("REAR", C + Math.cos(rearAng) * R * 0.62, C + Math.sin(rearAng) * R * 0.62);
+  g.fillText("SEA", C + Math.cos(rearAng) * R * 0.62, C + Math.sin(rearAng) * R * 0.62);
 
   /* player heading FOV cone (up = forward) */
   var fwd = new THREE.Vector3(); camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
@@ -3020,12 +3063,31 @@ function clearField() {
   state.drops = [];
   state.spawnQueue = [];
 }
+function exitGame() {
+  if (state.mode !== "playing" && state.mode !== "paused") return;
+  state.mode = "over"; state.trigger = false; state.mouseArmed = false;
+  if (document.exitPointerLock) document.exitPointerLock();
+  el.finalScore.textContent = state.score.toLocaleString();
+  el.finalWave.textContent = state.wave;
+  el.finalKills.textContent = state.kills;
+  el.finalAcc.textContent = state.shots ? Math.round(state.hits / state.shots * 100) + "%" : "–";
+  el.finalMode.textContent = diff().short;
+  el.overLine.textContent = "You left the bunker on wave " + state.wave + ". Score submitted to the leaderboard.";
+  el.overOverlay.classList.remove("hidden");
+  lbReset(); lbLoad(); if (state.score > 0) setTimeout(lbSubmitScore, 400);
+  updateAimPrompt();
+}
 function startGame() {
   initAudio();
+  var pn = document.getElementById("playerName");
+  var nm = pn ? pn.value.trim() : "";
+  if (nm) { try { localStorage.setItem("bd_name", nm); } catch (e) {} }
+  var lbn = document.getElementById("lbName"); if (lbn && nm) lbn.value = nm;
+  var pv = document.getElementById("playerVal"); if (pv) pv.textContent = nm || "—";
   clearField();
   state.mode = "playing";
   state.health = diff().maxHealth; state.score = 0; state.kills = 0; state.shots = 0; state.hits = 0;
-  state.yaw = state.targetYaw = 0.35; state.pitch = state.targetPitch = 0.02;
+  state.yaw = state.targetYaw = Math.PI + 0.35; state.pitch = state.targetPitch = 0.02;
   state.cooldown = 0; state.reloading = 0; state.trigger = false; state.mouseArmed = state.mouseLocked;
   state.intermission = 0; state.shake = 0;
   state.dropTimer = Math.round(diff().dropEvery * 0.55);
@@ -3055,7 +3117,73 @@ function gameOver() {
   updateSupplyAlert();
   el.overLine.textContent = "The bunker held through wave " + state.wave + " before being overrun.";
   setTimeout(function () { if (state.mode === "over") el.overOverlay.classList.remove("hidden"); }, 1100);
+  lbReset(); lbLoad(); if (state.score > 0) setTimeout(lbSubmitScore, 400);
 }
+/* ===== Leaderboard (Cloudflare Worker + D1; browser holds no credentials) ===== */
+var LB_API = "https://beach-defense-leaderboard.beach-defense.workers.dev";
+var LB_SESSION = (function () {
+  try {
+    var id = sessionStorage.getItem("bd_session");
+    if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem("bd_session", id); }
+    return id;
+  } catch (e) { return "nosession"; }
+})();
+var lbSubmitted = false;
+function lbEl(id) { return document.getElementById(id); }
+function lbReset() {
+  lbSubmitted = false;
+  var btn = lbEl("lbSubmit"); if (btn) { btn.disabled = false; btn.textContent = "SUBMIT SCORE"; }
+  var st = lbEl("lbStatus"); if (st) st.textContent = "";
+  var nm = lbEl("lbName");
+  var pn = document.getElementById("playerName");
+  if (nm && pn && pn.value.trim()) nm.value = pn.value.trim();
+  if (nm && !nm.value) { try { nm.value = localStorage.getItem("bd_name") || ""; } catch (e) {} }
+}
+window.addEventListener("error", function (e) {
+  var o = document.getElementById("errOverlay"), m = document.getElementById("errMsg");
+  if (o && m) { m.textContent = (e.message || "Unknown error") + " — please screenshot this with the version badge."; o.style.display = "block"; }
+});
+function lbFetch(url, opts) {
+  var ctrl = ("AbortController" in window) ? new AbortController() : null;
+  var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 6000) : null;
+  opts = opts || {}; if (ctrl) opts.signal = ctrl.signal;
+  return fetch(url, opts).then(function (r) { if (timer) clearTimeout(timer); return r; },
+    function (err) { if (timer) clearTimeout(timer); throw err; });
+}
+function lbLoad() {
+  var list = lbEl("lbList"); if (!list) return;
+  list.innerHTML = "<li style='list-style:none;opacity:.7;'>Loading…</li>";
+  lbFetch(LB_API + "/api/leaderboard?session=" + encodeURIComponent(LB_SESSION)).then(function (r) { return r.json(); }).then(function (d) {
+    var scores = (d && d.scores) || [];
+    if (!scores.length) { list.innerHTML = "<li style='list-style:none;opacity:.7;'>No scores this session yet — be the first.</li>"; return; }
+    list.innerHTML = scores.map(function (row) {
+      var name = String(row.name).replace(/[<>&"]/g, "");
+      return "<li><b>" + name + "</b> — " + Number(row.score).toLocaleString() +
+        " <span style='opacity:.65;'>(wave " + row.wave + ", " + row.mode + ")</span></li>";
+    }).join("");
+  }).catch(function () {
+    list.innerHTML = "<li style='list-style:none;opacity:.7;'>Leaderboard unavailable.</li>";
+  });
+}
+function lbSubmitScore() {
+  if (lbSubmitted) return;
+  var nm = lbEl("lbName"), st = lbEl("lbStatus"), btn = lbEl("lbSubmit");
+  var name = (nm.value || "").trim();
+  if (!name) { st.textContent = "Enter your name first."; nm.focus(); return; }
+  try { localStorage.setItem("bd_name", name); } catch (e) {}
+  btn.disabled = true; st.textContent = "Submitting…";
+  lbFetch(LB_API + "/api/scores", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: name, score: state.score, wave: state.wave, mode: state.difficulty, session: LB_SESSION })
+  }).then(function (r) {
+    if (!r.ok) throw new Error("bad");
+    lbSubmitted = true; btn.textContent = "SUBMITTED ✓"; st.textContent = "Score saved.";
+    lbLoad();
+  }).catch(function () {
+    btn.disabled = false; st.textContent = "Submit failed — try again.";
+  });
+}
+(function () { var btn = lbEl("lbSubmit"); if (btn) btn.addEventListener("click", lbSubmitScore); })();
 function togglePause() {
   if (state.mode === "playing") {
     state.mode = "paused";
@@ -3095,9 +3223,38 @@ document.querySelectorAll(".modeBtn").forEach(function (btn) {
   btn.addEventListener("click", function () { initAudio(); setDifficulty(btn.getAttribute("data-mode"), false); tone(700, 900, 0.07, 0.1, "square"); });
 });
 if (el.modeBtn) el.modeBtn.addEventListener("click", function () { initAudio(); cycleDifficulty(); });
-document.getElementById("startBtn").addEventListener("click", startGame);
+document.getElementById("startBtn").addEventListener("click", function () {
+  var pn = document.getElementById("playerName");
+  var saved = "";
+  try { saved = localStorage.getItem("bd_name") || ""; } catch (e) {}
+  if (pn && !pn.value.trim() && !saved) {
+    document.getElementById("nameReminder").style.display = "block";
+    return;
+  }
+  document.getElementById("nameReminder").style.display = "none";
+  startGame();
+});
+document.getElementById("nameEnterBtn").addEventListener("click", function () {
+  document.getElementById("nameReminder").style.display = "none";
+  document.getElementById("playerName").focus();
+});
+document.getElementById("nameGuestBtn").addEventListener("click", function () {
+  document.getElementById("nameReminder").style.display = "none";
+  var pn = document.getElementById("playerName"); if (pn) pn.value = "Guest";
+  startGame();
+});
 document.getElementById("againBtn").addEventListener("click", startGame);
 el.pauseBtn.addEventListener("click", function () { initAudio(); togglePause(); });
+document.getElementById("exitBtn").addEventListener("click", exitGame);
+document.getElementById("overExitBtn").addEventListener("click", function () {
+  el.overOverlay.classList.add("hidden");
+  el.startOverlay.classList.remove("hidden");
+  state.mode = "menu"; state.trigger = false;
+  if (document.exitPointerLock) document.exitPointerLock();
+  updateAimPrompt();
+});
+(function () { var pn = document.getElementById("playerName");
+  if (pn) { try { pn.value = localStorage.getItem("bd_name") || ""; } catch (e) {} } })();
 el.muteBtn.addEventListener("click", function () {
   state.muted = !state.muted;
   el.muteBtn.textContent = state.muted ? "MUTED" : "SOUND";
@@ -3241,6 +3398,24 @@ function resize() {
   if (bloomPass) bloomPass.resolution.set(w, h);
 }
 window.addEventListener("resize", resize);
+/* auto-quality: degrade pixel ratio / bloom / shadows if FPS stays low */
+var _qFrames = 0, _qStart = 0, _qLevel = 0;
+function qualityTick(now) {
+  if (!_qStart) { _qStart = now; return; }
+  _qFrames++;
+  if (now - _qStart < 4000) return;
+  var fps = _qFrames * 1000 / (now - _qStart);
+  _qFrames = 0; _qStart = now;
+  if (fps >= 45 || _qLevel >= 3) return;
+  _qLevel++;
+  if (_qLevel === 1) { renderer.setPixelRatio(1.25); composer.setPixelRatio(1.25); resize(); }
+  else if (_qLevel === 2) { renderer.setPixelRatio(1); composer.setPixelRatio(1); resize(); }
+  else if (_qLevel === 3) {
+    if (typeof bloomPass !== "undefined" && bloomPass) bloomPass.enabled = false;
+    renderer.shadowMap.enabled = false;
+    scene.traverse(function (o) { if (o.material) o.material.needsUpdate = true; });
+  }
+}
 resize();
 
 /* ============================ MAIN LOOP ============================ */
@@ -3249,6 +3424,7 @@ function animate(now) {
   requestAnimationFrame(animate);
   try {
     var dt = clamp((now - lastTime) / 1000, 0, 0.05);
+  qualityTick(now);
     lastTime = now;
     state.time += dt;
 
@@ -3358,7 +3534,7 @@ function animate(now) {
 
     /* camera + gun feel: turret has weight — it eases toward where you aim */
     var aimK = reducedMotion ? 1 : 1 - Math.exp(-dt * 15);
-    if (state.mode === "playing") state.targetYaw = clamp(state.targetYaw, -Math.PI * 0.75, Math.PI * 0.75);
+    /* 360° traverse enabled; enemies approach from the land side */
     state.yaw += (state.targetYaw - state.yaw) * aimK;
     state.pitch += (state.targetPitch - state.pitch) * aimK;
     var yawLag = clamp(state.targetYaw - state.yaw, -0.35, 0.35);
@@ -3423,5 +3599,9 @@ drawRadar(); drawCompass();
 requestAnimationFrame(animate);
 })();
 </script>
+<div id="errOverlay" style="display:none;position:fixed;inset:0;z-index:999;background:rgba(10,10,8,.92);color:#f2e6c4;font-family:monospace;padding:40px;text-align:center;">
+  <h2>Something broke</h2><p id="errMsg" style="opacity:.85;"></p>
+  <button onclick="location.reload()" style="padding:12px 24px;border-radius:10px;border:0;background:#7ee787;font-weight:700;cursor:pointer;">RELOAD GAME</button>
+</div>
 </body>
 </html>
